@@ -33,7 +33,26 @@ def google_fit_callback(request):
     if code_verifier:
         flow.code_verifier = code_verifier
     flow.fetch_token(authorization_response=request.build_absolute_uri())
-    credentials = flow.credentials                     # Store credentials in the Database instead of session
+    # Capture and link the Google account's email to the user model
+    user_email = None
+    if hasattr(credentials, 'id_token') and isinstance(credentials.id_token, dict):
+        user_email = credentials.id_token.get('email')
+    # Fallback to fetching from userinfo endpoint if not in id_token dict
+    if not user_email:
+        try:
+            import requests
+            userinfo_res = requests.get(
+                'https://www.googleapis.com/oauth2/v3/userinfo',
+                headers={'Authorization': f'Bearer {credentials.token}'},
+                timeout=5
+            )
+            if userinfo_res.status_code == 200:
+                user_email = userinfo_res.json().get('email')
+        except Exception as e:
+            print(f"Warning: Could not fetch Google userinfo email: {e}")
+    if user_email and request.user.email != user_email:
+        request.user.email = user_email
+        request.user.save(update_fields=['email'])
     player, _ = PlayerProfile.objects.get_or_create(user=request.user)
     # Always update these from the new auth flow
     player.google_access_token = credentials.token
@@ -42,7 +61,7 @@ def google_fit_callback(request):
     if credentials.refresh_token:
         player.google_refresh_token = credentials.refresh_token
     player.save()
-    messages.success(request, "Google Fit connected successfully! 🎉 Your hero is now synced to the real world. 🌍")
+    messages.success(request, f"Google Fit connected successfully! ({request.user.email or 'Account linked'}) 🎉")
     return redirect('dashboard')
 
 def test_isekai_trigger(request, player_id, steps):

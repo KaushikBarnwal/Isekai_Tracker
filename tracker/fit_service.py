@@ -6,7 +6,11 @@ from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
-SCOPES = ['https://www.googleapis.com/auth/fitness.activity.read']
+SCOPES = [
+    'https://www.googleapis.com/auth/fitness.activity.read',
+    'openid',
+    'https://www.googleapis.com/auth/userinfo.email',
+]
 
 class FitService:
     @staticmethod

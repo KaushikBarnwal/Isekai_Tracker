@@ -78,7 +78,7 @@ def generate_isekai_chapter(player_id, steps, exp_gained, leveled_up, target_lev
                     "content": narrative_prompt,
                 }
             ],
-            model="llama-3.1-8b-instant",
+            model="qwen/qwen3.8-27b",
             temperature=0.7,
         )
         raw_text = chat_completion.choices[0].message.content
@@ -105,24 +105,23 @@ def generate_isekai_chapter(player_id, steps, exp_gained, leveled_up, target_lev
         summary_content = "The journey continues deeper into the world."
         current_action = "walking through a mysterious landscape"
 
-    # 2: Image Generation (Hugging Face -> Cloudinary)
+    # 2: Image Generation (Pollinations AI -> Cloudinary)
     import requests
     import cloudinary.uploader
+    import urllib.parse
     
     dna_string = f"{player.visual_description}, wearing {gear_context}"
     prompt_text = f"{dna_string}, {current_action}, {player.current_location} background, anime style"
-    print("--- DEBUG: Calling Hugging Face API ---")
-    hf_token = settings.HUGGINGFACE_API_KEY
-    # Using FLUX.1-schnell for fast, high-quality generation
-    api_url = "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell"
-    headers = {"Authorization": f"Bearer {hf_token}"}
-    payload = {"inputs": prompt_text}
+    print("--- DEBUG: Generating Scene Image ---")
     
     generated_image_url = ""
     try:
-        response = requests.post(api_url, headers=headers, json=payload, timeout=60)
-        if response.status_code == 200:
-            print("--- DEBUG: Hugging Face Success. Uploading to Cloudinary ---")
+        encoded_prompt = urllib.parse.quote(prompt_text)
+        img_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=768&height=512&nologo=true"
+        headers = {"User-Agent": "Mozilla/5.0"}
+        response = requests.get(img_url, headers=headers, timeout=30)
+        if response.status_code == 200 and len(response.content) > 1000:
+            print("--- DEBUG: Image Generated. Uploading to Cloudinary ---")
             image_bytes = response.content
             # Upload to cloudinary
             upload_result = cloudinary.uploader.upload(
@@ -133,7 +132,7 @@ def generate_isekai_chapter(player_id, steps, exp_gained, leveled_up, target_lev
             generated_image_url = upload_result.get("secure_url", "")
             print(f"--- DEBUG: Cloudinary URL generated: {generated_image_url} ---")
         else:
-            print(f"--- ERROR: Hugging Face failed: {response.status_code} {response.text} ---")
+            print(f"--- ERROR: Image generation response status: {response.status_code} ---")
     except Exception as e:
         print(f"--- ERROR: Image pipeline failed: {e} ---")
 
