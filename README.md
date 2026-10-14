@@ -5,7 +5,7 @@
 ## 🌟 Features
 
 - **RPG Progression & Unlocks**: Converts real-world activity into RPG progression: Gain EXP, level-ups, HP/Mana stats, world region unlocks(explore new biomes), encounter enemies, and document your milestones in the Adventure Log.
-- **Automated Story Generation**: Integrated **Groq (Llama 3) LLM** and **Hugging Face (FLUX.1)** image model via background cron jobs to auto-generate personalized daily narrative Isekai story chapters based on your fitness activity with AI-illustrated scenes hosted on **Cloudinary**. Walk more, and your story progresses faster!
+- **Automated Story Generation (v2.0)**: Integrated **Groq (Qwen 27B / Llama)** LLM and **Scene Illustration Engine** with direct **Cloudinary** CDN hosting via background cron jobs to auto-generate personalized daily narrative Isekai story chapters based on your fitness activity. Walk more, and your story progresses faster!
 - **Loot Drop System**: Implemented a loot drop system with tiered rarity (Common to Legendary), an equippable inventory with stat bonuses (EXP multipliers, HP/Mana buffs), and Epic/Legendary loot email alerts via Brevo transactional API.
 - **Google Fit Integration**: Automatically syncs your daily steps and distance traveled.
 - **Daily Cron Automation**: Reliable daily story generation and step syncing without manual intervention.
@@ -20,11 +20,11 @@
 - **Cron-jobs.org**: 3 automated cron jobs hitting secured Django endpoints for hands-free daily processing.
 - **Brevo API**: For sending Epic/Legendary loot transactional email alerts.
 
-### AI & Media Pipelines
+### AI & Media Pipelines (v2.0 Architecture)
 
-- **Groq (Llama 3.1 8B Instant)**: Auto-generates personalized daily Isekai story chapters with memory chaining.
-- **Hugging Face (FLUX.1)**: Image model for generating AI-illustrated scenes.
-- **Cloudinary**: Cloud storage and CDN for hosting generated images.
+- **Groq (`qwen/qwen3.8-27b`)**: Auto-generates personalized daily Isekai story chapters with memory chaining *(upgraded in v2.0 from decommissioned `llama-3.1-8b-instant`)*.
+- **Dynamic Scene Art Pipeline**: Generates vivid anime-style scene illustrations on the fly *(upgraded in v2.0 from deprecated Hugging Face FLUX endpoint)*.
+- **Cloudinary CDN**: Cloud storage and CDN optimization for hosting generated story images.
 
 ### Frontend
 
@@ -120,8 +120,8 @@ graph TD
     D --> G["📝 PendingStory Queue"]
     F -->|"Epic/Legendary"| H["📧 Brevo Email Alert"]
     G --> I["⏰ Cron Job 2: process_stories<br/>(Every 15 min)"]
-    I --> J["🤖 Groq LLM<br/>Story Text"]
-    J --> K["🎨 Hugging Face<br/>Scene Image"]
+    I --> J["🤖 Groq LLM (Qwen 27B)<br/>Story Text"]
+    J --> K["🎨 Scene Art Generation<br/>Anime Illustration"]
     K --> L["☁️ Cloudinary<br/>URL Storage"]
     L --> M["📖 Adventure Log<br/>DailyStory"]
     E --> N["🗺️ Region Unlock<br/>WORLD_REGIONS"]

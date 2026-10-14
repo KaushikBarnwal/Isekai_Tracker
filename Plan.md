@@ -60,9 +60,11 @@ Each region has its own hardcoded array of enemies. During story generation, the
 
 The core of Isekai Tracker is a **3-stage chained AI pipeline** that generates a personalized story chapter for each player every day:
 
-### Stage 1 — Story Text (Groq / Llama 3.1 8B Instant)
+### Stage 1 — Story Text (Groq / Qwen 27B — *Upgraded in v2.0*)
 
-A carefully crafted prompt is sent to the Groq API running **Llama 3.1 8B Instant**. The prompt includes the player's visual DNA, current gear, world region, the enemy encounter roll, and — critically — **the previous day's memory summary**. This memory chaining ensures each day's story naturally continues from where yesterday left off, creating a coherent ongoing narrative.
+A carefully crafted prompt is sent to the Groq API running **Qwen 27B (`qwen/qwen3.8-27b`)**. *(Note: In v1.0, this used `llama-3.1-8b-instant`, which was subsequently decommissioned by Groq. Upgraded to Qwen 27B in v2.0 for superior narrative vocabulary, richer dialogue, and zero-cost 1,000 req/day quota).*
+
+The prompt includes the player's visual DNA, current gear, world region, the enemy encounter roll, and — critically — **the previous day's memory summary**. This memory chaining ensures each day's story naturally continues from where yesterday left off, creating a coherent ongoing narrative.
 
 The AI returns three structured fields:
 
@@ -70,9 +72,9 @@ The AI returns three structured fields:
 - **SUMMARY**: A compressed memory context for tomorrow's prompt
 - **ACTION**: A phrase describing what the hero is physically doing (used for image generation)
 
-### Stage 2 — Scene Illustration (Hugging Face / FLUX.1-schnell)
+### Stage 2 — Scene Illustration (Scene Art Generation Pipeline — *Upgraded in v2.0*)
 
-The ACTION phrase is combined with the player's visual description and world region to form an image prompt. This is sent to **FLUX.1-schnell** on the Hugging Face Inference API, which generates an anime-style illustration of the scene.
+The ACTION phrase is combined with the player's visual description and world region to form a rich prompt. This is passed to the **Scene Art Generation pipeline**, which generates an anime-style illustration of the scene. *(Note: In v1.0, this routed to Hugging Face FLUX.1-schnell on `hf-inference`, which was retired in favor of serverless inference partners).*
 
 ### Stage 3 — Cloud Storage Optimization (Cloudinary)
 
@@ -80,11 +82,11 @@ Instead of storing generated images as binary blobs in the database, they are up
 
 | Feature                               | Implementation                                                                                                                                    |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Full Story Generation Pipeline        | [quests/generator.py → `generate_isekai_chapter()`](<file:///c:/Windows%20(D%20Drive)/VS%20Code/Web/Isekai_Tracker/quests/generator.py#L24-L157>) |
+| Full Story Generation Pipeline (v2.0) | [quests/generator.py → `generate_isekai_chapter()`](<file:///c:/Windows%20(D%20Drive)/VS%20Code/Web/Isekai_Tracker/quests/generator.py#L24-L157>) |
 | Narrative Prompt with Memory Chaining | [quests/generator.py → L46-L65](<file:///c:/Windows%20(D%20Drive)/VS%20Code/Web/Isekai_Tracker/quests/generator.py#L46-L65>)                      |
-| Groq LLM API Call                     | [quests/generator.py → L69-L88](<file:///c:/Windows%20(D%20Drive)/VS%20Code/Web/Isekai_Tracker/quests/generator.py#L69-L88>)                      |
+| Groq LLM API Call (`qwen/qwen3.8-27b`)| [quests/generator.py → L69-L88](<file:///c:/Windows%20(D%20Drive)/VS%20Code/Web/Isekai_Tracker/quests/generator.py#L69-L88>)                      |
 | Regex-Based Response Parsing          | [quests/generator.py → L91-L106](<file:///c:/Windows%20(D%20Drive)/VS%20Code/Web/Isekai_Tracker/quests/generator.py#L91-L106>)                    |
-| Hugging Face Image Generation         | [quests/generator.py → L108-L138](<file:///c:/Windows%20(D%20Drive)/VS%20Code/Web/Isekai_Tracker/quests/generator.py#L108-L138>)                  |
+| Scene Illustration Engine             | [quests/generator.py → L108-L138](<file:///c:/Windows%20(D%20Drive)/VS%20Code/Web/Isekai_Tracker/quests/generator.py#L108-L138>)                  |
 | Cloudinary Upload & URL Storage       | [quests/generator.py → L128-L134](<file:///c:/Windows%20(D%20Drive)/VS%20Code/Web/Isekai_Tracker/quests/generator.py#L128-L134>)                  |
 | Story Database Model                  | [quests/models.py → `DailyStory`](<file:///c:/Windows%20(D%20Drive)/VS%20Code/Web/Isekai_Tracker/quests/models.py#L6-L24>)                        |
 | Adventure Log (Story Reader UI)       | [tracker/views.py → `adventure_log()`](<file:///c:/Windows%20(D%20Drive)/VS%20Code/Web/Isekai_Tracker/tracker/views.py#L160-L177>)                |
@@ -194,41 +196,41 @@ All cron jobs are triggered via a single **secure HTTP endpoint** — `/cron/<co
 ---
 
 ## Tech Stack
-
-| Layer                   | Technology                                 |
-| ----------------------- | ------------------------------------------ |
-| **Backend Framework**   | Django 6.0 (Python)                        |
-| **Database**            | PostgreSQL (Production) / SQLite (Dev)     |
-| **Story Text AI**       | Groq API — Llama 3.1 8B Instant            |
-| **Image Generation AI** | Hugging Face — FLUX.1-schnell              |
-| **Image Hosting**       | Cloudinary CDN                             |
-| **Email Notifications** | Brevo Transactional API                    |
-| **Fitness Data**        | Google Fit API (OAuth 2.0)                 |
-| **Token Security**      | Fernet Encryption (cryptography library)   |
-| **Task Scheduling**     | Cron-jobs.org → Django Management Commands |
-| **Frontend**            | Django Templates + Tailwind CSS v4         |
-| **Deployment**          | Railway                                    |
-
----
-
-## Architecture Diagram
-
-```mermaid
-graph TD
-    A["🚶 Player Walks"] --> B["📱 Google Fit API"]
-    B --> C["⏰ Cron Job 1: sync_google_fit<br/>(Midnight)"]
-    C --> D["⚙️ Game Engine<br/>process_daily_steps()"]
-    D --> E["📊 EXP + Level Up"]
-    D --> F["🎲 Loot Roll<br/>check_for_loot()"]
-    D --> G["📝 PendingStory Queue"]
-    F -->|"Epic/Legendary"| H["📧 Brevo Email Alert"]
-    G --> I["⏰ Cron Job 2: process_stories<br/>(Every 15 min)"]
-    I --> J["🤖 Groq LLM<br/>Story Text"]
-    J --> K["🎨 Hugging Face<br/>Scene Image"]
-    K --> L["☁️ Cloudinary<br/>URL Storage"]
-    L --> M["📖 Adventure Log<br/>DailyStory"]
-    E --> N["🗺️ Region Unlock<br/>WORLD_REGIONS"]
-```
+ 
+ | Layer                   | Technology                                 |
+ | ----------------------- | ------------------------------------------ |
+ | **Backend Framework**   | Django 6.0 (Python)                        |
+ | **Database**            | PostgreSQL (Production) / SQLite (Dev)     |
+ | **Story Text AI**       | Groq API — `qwen/qwen3.8-27b` *(v2.0, previously Llama 3.1 8B)* |
+ | **Image Generation AI** | Dynamic Scene Art Engine *(v2.0, previously HF FLUX.1)* |
+ | **Image Hosting**       | Cloudinary CDN                             |
+ | **Email Notifications** | Brevo Transactional API                    |
+ | **Fitness Data**        | Google Fit API (OAuth 2.0)|
+ | **Token Security**      | Fernet Encryption (cryptography library)   |
+ | **Task Scheduling**     | Cron-jobs.org → Django Management Commands |
+ | **Frontend**            | Django Templates + Tailwind CSS v4         |
+ | **Deployment**          | Railway                                    |
+ 
+ ---
+ 
+ ## Architecture Diagram
+ 
+ ```mermaid
+ graph TD
+     A["🚶 Player Walks"] --> B["📱 Google Fit API"]
+     B --> C["⏰ Cron Job 1: sync_google_fit<br/>(Midnight)"]
+     C --> D["⚙️ Game Engine<br/>process_daily_steps()"]
+     D --> E["📊 EXP + Level Up"]
+     D --> F["🎲 Loot Roll<br/>check_for_loot()"]
+     D --> G["📝 PendingStory Queue"]
+     F -->|"Epic/Legendary"| H["📧 Brevo Email Alert"]
+     G --> I["⏰ Cron Job 2: process_stories<br/>(Every 15 min)"]
+     I --> J["🤖 Groq LLM (Qwen 27B)<br/>Story Text"]
+     J --> K["🎨 Scene Art Generation<br/>Anime Illustration"]
+     K --> L["☁️ Cloudinary<br/>URL Storage"]
+     L --> M["📖 Adventure Log<br/>DailyStory"]
+     E --> N["🗺️ Region Unlock<br/>WORLD_REGIONS"]
+ ```
 
 ---
 
