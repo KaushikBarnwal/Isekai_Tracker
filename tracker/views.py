@@ -27,41 +27,54 @@ def google_fit_callback(request):
     state = request.session.pop('oauth_state', None)
     code_verifier = request.session.pop('code_verifier', None)
     if not state or state != request.GET.get('state'):
-        return HttpResponse("Invalid state parameter", status=400)
+        messages.error(request, "Invalid OAuth state parameter. Please try linking Google Fit again.")
+        return redirect('dashboard')
     callback_url = request.build_absolute_uri(reverse('google_fit_callback'))
     flow = FitService.get_flow(redirect_uri=callback_url)
     if code_verifier:
         flow.code_verifier = code_verifier
-    flow.fetch_token(authorization_response=request.build_absolute_uri())
-    # Capture and link the Google account's email to the user model
-    user_email = None
-    if hasattr(credentials, 'id_token') and isinstance(credentials.id_token, dict):
-        user_email = credentials.id_token.get('email')
-    # Fallback to fetching from userinfo endpoint if not in id_token dict
-    if not user_email:
-        try:
-            import requests
-            userinfo_res = requests.get(
-                'https://www.googleapis.com/oauth2/v3/userinfo',
-                headers={'Authorization': f'Bearer {credentials.token}'},
-                timeout=5
-            )
-            if userinfo_res.status_code == 200:
-                user_email = userinfo_res.json().get('email')
-        except Exception as e:
-            print(f"Warning: Could not fetch Google userinfo email: {e}")
-    if user_email and request.user.email != user_email:
-        request.user.email = user_email
-        request.user.save(update_fields=['email'])
-    player, _ = PlayerProfile.objects.get_or_create(user=request.user)
-    # Always update these from the new auth flow
-    player.google_access_token = credentials.token
-    # Always update refresh_token if provided by Google, as an expired token
-    # necessitates a fresh re-authentication.
-    if credentials.refresh_token:
-        player.google_refresh_token = credentials.refresh_token
-    player.save()
-    messages.success(request, f"Google Fit connected successfully! ({request.user.email or 'Account linked'}) 🎉")
+    try:
+        flow.fetch_token(authorization_response=request.build_absolute_uri())
+        credentials = flow.credentials
+        # Capture and link the Google account's email to the user model
+        user_email = None
+        if hasattr(credentials, 'id_token') and credentials.id_token:
+            if isinstance(credentials.id_token, dict):
+                user_email = credentials.id_token.get('email')
+            elif isinstance(credentials.id_token, str):
+                try:
+                    from google.auth import jwt
+                    payload = jwt.decode(credentials.id_token, verify=False)
+                    user_email = payload.get('email')
+                except Exception:
+                    pass
+        # Fallback to fetching from userinfo endpoint if not in id_token
+        if not user_email and hasattr(credentials, 'token') and credentials.token:
+            try:
+                import requests
+                userinfo_res = requests.get(
+                    'https://www.googleapis.com/oauth2/v3/userinfo',
+                    headers={'Authorization': f'Bearer {credentials.token}'},
+                    timeout=5
+                )
+                if userinfo_res.status_code == 200:
+                    user_email = userinfo_res.json().get('email')
+            except Exception as e:
+                print(f"Warning: Could not fetch Google userinfo email: {e}")
+        if user_email and request.user.email != user_email:
+            request.user.email = user_email
+            request.user.save(update_fields=['email'])
+        player, _ = PlayerProfile.objects.get_or_create(user=request.user)
+        # Always update these from the new auth flow
+        player.google_access_token = credentials.token
+        # Always update refresh_token if provided by Google, as an expired token
+        # necessitates a fresh re-authentication.
+        if credentials.refresh_token:
+            player.google_refresh_token = credentials.refresh_token
+        player.save()
+        messages.success(request, f"Google Fit connected successfully! ({request.user.email or 'Account linked'}) 🎉")
+    except Exception as e:
+        messages.error(request, f"Failed to connect Google Fit: {str(e)}")
     return redirect('dashboard')
 
 def test_isekai_trigger(request, player_id, steps):
