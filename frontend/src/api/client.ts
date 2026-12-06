@@ -5,6 +5,7 @@ import type {
   InventoryItem,
   ProfileData,
   ProfileUpdatePayload,
+  RegenerateImageResult,
   StepAnalyticsData,
   SyncResult,
   ToggleEquipResult,
@@ -96,6 +97,10 @@ export const apiClient = {
     const qs = query.toString();
     return request<ChroniclesPageData>(`/api/chronicles${qs ? `?${qs}` : ''}`);
   },
+  regenerateStoryImage: (storyId: number) =>
+    request<RegenerateImageResult>(`/api/chronicles/${storyId}/regenerate-image`, {
+      method: 'POST',
+    }),
   getProfile: () => request<ProfileData>('/api/profile'),
   updateProfile: (payload: ProfileUpdatePayload) =>
     request<ProfileData>('/api/profile', {

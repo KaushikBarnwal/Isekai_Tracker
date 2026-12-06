@@ -17,6 +17,7 @@ from players.models import PlayerProfile, InventoryItem
 from tracker.fit_service import FitService
 from tracker.models import DailyStepLog
 from tracker.services import apply_exp_and_level_ups
+from quests.generator import regenerate_story_image
 from quests.models import DailyStory
 
 
@@ -206,6 +207,12 @@ class ChroniclesPageSchema(Schema):
     total_pages: int
     regions: list[RegionCountSchema]
     arcs: list[StoryArcSchema]
+
+
+class RegenerateImageOutSchema(Schema):
+    story_id: int
+    image_url: str
+    message: str
 
 
 class AuthStatusSchema(Schema):
@@ -577,6 +584,22 @@ def list_chronicles(
         "total_pages": total_pages,
         "regions": regions,
         "arcs": list(arcs.values()),
+    }
+
+
+@api.post("/chronicles/{story_id}/regenerate-image", response=RegenerateImageOutSchema, tags=["Chronicles"])
+def api_regenerate_story_image(request, story_id: int):
+    """Re-roll or recover the illustration for a specific chronicle chapter."""
+    _enforce_rate_limit(request, "regen_image", limit=10, window_seconds=300)
+    player, _ = PlayerProfile.objects.get_or_create(user=request.user)
+    story = get_object_or_404(DailyStory, id=story_id, player=player)
+    new_url = regenerate_story_image(story)
+    if not new_url:
+        raise HttpError(502, "Scene generation timed out or was rate-limited. Please try again shortly.")
+    return {
+        "story_id": story.id,
+        "image_url": new_url,
+        "message": "Chronicle scene painted and saved!",
     }
 
 

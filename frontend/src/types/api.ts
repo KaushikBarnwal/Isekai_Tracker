@@ -135,6 +135,12 @@ export interface ChroniclesPageData {
   arcs: StoryArc[];
 }
 
+export interface RegenerateImageResult {
+  story_id: number;
+  image_url: string;
+  message: string;
+}
+
 export interface ProfileData {
   username: string;
   email: string;

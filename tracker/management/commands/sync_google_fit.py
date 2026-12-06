@@ -20,17 +20,14 @@ class Command(BaseCommand):
         if not connected_players.exists():
             self.stdout.write(self.style.WARNING("No connected players found."))
             return
-
         # --- Duplicate-run guard (per-player) ---
         # The per-player `is_processed` check inside the loop (line ~75) already
         # prevents double-processing for each individual player. A global guard
         # here was causing a critical bug: if ANY player had a processed log
         # for target_date (e.g. from a manual sync_and_generate call), the cron
         # would skip ALL players entirely, freezing EXP progression.
-
         success_count = 0
         error_count = 0
-
         for player in connected_players:
             self.stdout.write(f"Syncing player: {player.user.username}")
             import os
@@ -48,15 +45,16 @@ class Command(BaseCommand):
             try:
                 real_steps, updated_creds = FitService.get_steps(creds_dict)
             except Exception as e:
-                # Token expired/revoked — fall back to 0 steps so the player still gets a daily story
+                # Token expired/revoked — skip story generation so broken tokens never spam 0-step stories
                 self.stdout.write(self.style.WARNING(
-                    f"  ⚠ Token error for {player.user.username}: {str(e)}. Falling back to 0 steps."
+                    f"  ⚠ Token error for {player.user.username}: {str(e)}. Skipping story sync."
                 ))
                 if 'invalid_grant' in str(e):
                     player.google_access_token = None
                     player.google_refresh_token = None
                     player.save(update_fields=['google_access_token', 'google_refresh_token'])
-                real_steps = 0
+                error_count += 1
+                continue
 
             # 1a. Persist a refreshed access token only when get_steps() succeeded.
             if updated_creds:
@@ -70,21 +68,28 @@ class Command(BaseCommand):
                 if updated:
                     player.save(update_fields=['google_access_token', 'google_refresh_token'])
 
-            # 2. Create / update the step log and run the story engine.
+            # 2. Create / update the step log and run the story engine only when steps > 0.
             try:
                 step_log, created = DailyStepLog.objects.get_or_create(
                     user=player.user,
                     date=target_date,
                     defaults={'steps': real_steps, 'is_processed': False}
                 )
-                # 3. Fire the Engine if not processed
                 if not step_log.is_processed:
                     step_log.steps = real_steps
-                    step_log.save()
-                    # Safely generates EXP and creates the PendingStory tasks
-                    process_daily_steps(player, step_log)
-                    self.stdout.write(self.style.SUCCESS(f"  + Success! Processed {real_steps} steps."))
-                    success_count += 1
+                    if real_steps <= 0:
+                        step_log.is_processed = True
+                        step_log.save()
+                        self.stdout.write(self.style.WARNING(
+                            f"  - Skipped story for {player.user.username}: 0 steps recorded on {target_date}."
+                        ))
+                        success_count += 1
+                    else:
+                        step_log.save()
+                        # Safely generates EXP and creates the PendingStory tasks
+                        process_daily_steps(player, step_log)
+                        self.stdout.write(self.style.SUCCESS(f"  + Success! Processed {real_steps} steps."))
+                        success_count += 1
                 else:
                     # Already processed (e.g. by a prior cron run or manual sync_and_generate).
                     # Per-player guard ensures no double-processing.

@@ -16,6 +16,8 @@ export function ChroniclesPage() {
   const [page, setPage] = useState<number>(1);
   const [compactMode, setCompactMode] = useState<boolean>(false);
   const [expandedIds, setExpandedIds] = useState<Record<number, boolean>>({});
+  const [regenStoryId, setRegenStoryId] = useState<number | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -67,6 +69,33 @@ export function ChroniclesPage() {
   }
   function toggleStoryExpand(id: number) {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  async function handleRegenerateImage(storyId: number) {
+    setRegenStoryId(storyId);
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const res = await apiClient.regenerateStoryImage(storyId);
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              arcs: prev.arcs.map((arc) => ({
+                ...arc,
+                stories: arc.stories.map((s) =>
+                  s.id === storyId ? { ...s, image_url: res.image_url } : s
+                ),
+              })),
+            }
+          : prev
+      );
+      setStatusMessage(res.message);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to regenerate scene.');
+    } finally {
+      setRegenStoryId(null);
+    }
   }
   const totalStoriesAll = data
     ? data.regions.reduce((acc, r) => acc + r.count, 0)
@@ -175,6 +204,12 @@ export function ChroniclesPage() {
           </div>
         )}
       </div>
+      {statusMessage && (
+        <div role="status" className="rpg-panel p-4 mb-6 border-emerald-600 text-sm text-emerald-400">
+          ✨ {statusMessage}
+        </div>
+      )}
+
       {error && (
         <div role="alert" className="rpg-panel p-4 mb-6 border-rose-600 text-sm text-rose-400">
           ⚠️ {error}
@@ -289,17 +324,25 @@ export function ChroniclesPage() {
                               </>
                             ) : (
                               <div
-                                className="h-56 md:h-full flex items-center justify-center min-h-[14rem]"
+                                className="h-56 md:h-full flex items-center justify-center min-h-[14rem] p-4"
                                 style={{
                                   background:
                                     'linear-gradient(135deg, var(--rpg-surface), var(--rpg-bg))',
                                 }}
                               >
-                                <div className="text-center">
-                                  <div className="text-4xl mb-2 opacity-20">🌫️</div>
-                                  <span className="text-[10px] uppercase tracking-widest font-bold rpg-muted">
+                                <div className="text-center space-y-2.5">
+                                  <div className="text-4xl opacity-20">🌫️</div>
+                                  <span className="block text-[10px] uppercase tracking-widest font-bold rpg-muted">
                                     Image Lost in the Void
                                   </span>
+                                  <button
+                                    type="button"
+                                    disabled={regenStoryId === log.id}
+                                    onClick={() => handleRegenerateImage(log.id)}
+                                    className="rpg-btn rpg-panel px-3 py-1.5 text-[10px] rpg-accent-text hover:brightness-125 cursor-pointer disabled:opacity-50"
+                                  >
+                                    {regenStoryId === log.id ? 'Painting...' : '🎨 Regenerate Scene'}
+                                  </button>
                                 </div>
                               </div>
                             )}
@@ -318,6 +361,19 @@ export function ChroniclesPage() {
                                 {log.level_at_time}
                               </span>
                             </div>
+
+                            {log.image_url && (
+                              <button
+                                type="button"
+                                disabled={regenStoryId === log.id}
+                                onClick={() => handleRegenerateImage(log.id)}
+                                title="Re-roll scene illustration"
+                                className="absolute bottom-3 left-3 z-20 rpg-btn rpg-panel px-2.5 py-1 text-[10px] rpg-accent-text opacity-85 hover:opacity-100 cursor-pointer disabled:opacity-50"
+                                style={{ background: 'rgba(10,10,15,0.8)' }}
+                              >
+                                {regenStoryId === log.id ? 'Painting...' : '🎨 Re-roll'}
+                              </button>
+                            )}
                           </div>
                         )}
                         <div
