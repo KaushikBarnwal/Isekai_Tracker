@@ -7,8 +7,10 @@ import { DashboardPage } from './pages/DashboardPage';
 import { HomePage } from './pages/HomePage';
 import { InventoryPage } from './pages/InventoryPage';
 import { LoginPage } from './pages/LoginPage';
+import { PrivacyPage } from './pages/PrivacyPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
+import { TermsPage } from './pages/TermsPage';
 
 export function App() {
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -47,6 +49,8 @@ export function App() {
             path="/"
             element={username ? <Navigate to="/dashboard" replace /> : <HomePage />}
           />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
           <Route
             path="/login"
             element={

@@ -125,8 +125,16 @@ export function Layout({ username, onLogout }: LayoutProps) {
         className="mt-auto py-6"
         style={{ borderTop: '2px solid var(--rpg-border)', background: 'var(--rpg-surface)' }}
       >
-        <div className="max-w-6xl mx-auto px-4 text-center text-xs rpg-muted font-rpg tracking-widest uppercase">
+        <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs rpg-muted font-rpg tracking-widest uppercase">
           <p>&copy; 2026 The Adventurer&apos;s Guild ◆ Your legend is being recorded</p>
+          <div className="flex items-center gap-4">
+            <Link to="/privacy" className="hover:underline rpg-accent-text">
+              Privacy Policy
+            </Link>
+            <Link to="/terms" className="hover:underline rpg-accent-text">
+              Terms of Service
+            </Link>
+          </div>
         </div>
       </footer>
     </div>
