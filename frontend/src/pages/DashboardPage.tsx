@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient, ApiError } from '../api/client';
+import { usePageMeta } from '../hooks/usePageMeta';
 import type { DashboardData, InventoryItem } from '../types/api';
 
 function ActiveGearTile({
@@ -39,6 +40,10 @@ function ActiveGearTile({
 }
 
 export function DashboardPage() {
+  usePageMeta(
+    'Stronghold Dashboard | Isekai Tracker',
+    'View your hero level, HP, MP, EXP progression, active gear, and daily Google Fit step quest.'
+  );
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -128,12 +133,13 @@ export function DashboardPage() {
     <div className="max-w-6xl mx-auto px-4 py-10 pt-14">
       {banner && (
         <div
+          role={banner.type === 'error' ? 'alert' : 'status'}
           className={`rpg-panel p-4 mb-6 flex items-center gap-3 ${
             banner.type === 'success' ? 'border-emerald-600' : 'border-rose-600'
           }`}
         >
-          <span className="text-lg">{banner.type === 'success' ? '✨' : '⚠️'}</span>
-          <span className="text-sm font-medium tracking-wide">{banner.text}</span>
+          <span className="text-lg" aria-hidden="true">{banner.type === 'success' ? '✨' : '⚠️'}</span>
+          <span className="text-sm font-medium tracking-wide break-words">{banner.text}</span>
         </div>
       )}
       {/* HERO BANNER */}

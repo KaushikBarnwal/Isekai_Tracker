@@ -25,7 +25,7 @@
   --rpg-border: #2a2a3a;
   --rpg-border-accent: #3d3520;
   --rpg-text: #d4d0c8;
-  --rpg-text-muted: #7a7770;
+  --rpg-text-muted: #9e9a90;
   --rpg-text-heading: #f0e8d8;
   --rpg-accent: #d4a017;
   --rpg-accent-dim: rgba(212, 160, 23, 0.15);
@@ -45,11 +45,11 @@
   --rpg-border: #c4a870;
   --rpg-border-accent: #a08040;
   --rpg-text: #3d2e1a;
-  --rpg-text-muted: #7a6645;
+  --rpg-text-muted: #5c492c;
   --rpg-text-heading: #2c1810;
-  --rpg-accent: #8b6914;
-  --rpg-accent-dim: rgba(139, 105, 20, 0.12);
-  --rpg-glow: rgba(139, 105, 20, 0.06);
+  --rpg-accent: #7a580c;
+  --rpg-accent-dim: rgba(122, 88, 12, 0.12);
+  --rpg-glow: rgba(122, 88, 12, 0.06);
   --rpg-nav-bg: #e8d5a8;
   --rpg-nav-border: #c4a870;
   --rpg-card-shadow: 0 4px 20px rgba(92, 58, 30, 0.12);
@@ -57,6 +57,12 @@
 }
 
 /* ─── BASE STYLES ─── */
+html,
+body {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
 body {
   background-color: var(--rpg-bg);
   color: var(--rpg-text);

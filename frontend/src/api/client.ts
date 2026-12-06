@@ -60,10 +60,10 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify({ username, password }),
     }),
-  register: (username: string, password: string, password_confirm: string) =>
+  register: (username: string, password: string, password_confirm: string, website = '') =>
     request<AuthStatus>('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ username, password, password_confirm }),
+      body: JSON.stringify({ username, password, password_confirm, website }),
     }),
   logout: () => request<AuthStatus>('/api/auth/logout', { method: 'POST' }),
   getDashboard: () => request<DashboardData>('/api/dashboard'),

@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient, ApiError } from '../api/client';
+import { usePageMeta } from '../hooks/usePageMeta';
 import type { StoryArc } from '../types/api';
 
 export function ChroniclesPage() {
+  usePageMeta(
+    'The Chronicles | Isekai Tracker',
+    'Read your AI-illustrated adventure saga generated from your daily real-world steps.'
+  );
   const [arcs, setArcs] = useState<StoryArc[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -137,7 +142,9 @@ export function ChroniclesPage() {
                             />
                             <img
                               src={log.image_url}
-                              alt={`Adventure Scene ${log.date}`}
+                              alt={`${log.memory_summary || 'Adventure Scene'} (${log.date})`}
+                              loading="lazy"
+                              decoding="async"
                               className="h-56 md:h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                             />
                           </>
@@ -229,7 +236,7 @@ export function ChroniclesPage() {
                               background: 'linear-gradient(to bottom, var(--rpg-accent), transparent)',
                             }}
                           />
-                          <p className="rpg-muted leading-relaxed text-sm whitespace-pre-line">
+                          <p className="rpg-muted leading-relaxed text-sm whitespace-pre-line break-words">
                             {log.content}
                           </p>
                         </div>

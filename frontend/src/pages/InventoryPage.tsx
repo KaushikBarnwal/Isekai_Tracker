@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient, ApiError } from '../api/client';
+import { usePageMeta } from '../hooks/usePageMeta';
 import type { InventoryItem } from '../types/api';
 
 const FILTERS = ['ALL', 'WEAPON', 'ARMOR', 'ARTIFACT', 'CONSUMABLE'] as const;
@@ -48,10 +49,15 @@ function rarityStyle(rarity: string) {
 }
 
 export function InventoryPage() {
+  usePageMeta(
+    'The Armory & Inventory | Isekai Tracker',
+    'Manage and equip your collected RPG weapons, armor, artifacts, and consumables.'
+  );
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('ALL');
   const [loading, setLoading] = useState(true);
   const [togglingId, setTogglingId] = useState<number | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
@@ -77,6 +83,7 @@ export function InventoryPage() {
   async function handleToggleEquip(target: InventoryItem) {
     setTogglingId(target.id);
     setError(null);
+    setStatusMessage(null);
     try {
       const res = await apiClient.toggleEquip(target.id);
       setItems((prev) =>
@@ -89,6 +96,11 @@ export function InventoryPage() {
           }
           return entry;
         })
+      );
+      setStatusMessage(
+        res.is_equipped
+          ? `Equipped ${target.item.name}! (HP: ${res.hp}, MP: ${res.mana})`
+          : `Unequipped ${target.item.name}.`
       );
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not update equipment.');
@@ -150,8 +162,13 @@ export function InventoryPage() {
           </button>
         ))}
       </div>
+      {statusMessage && (
+        <div role="status" className="rpg-panel p-4 mb-6 border-emerald-600 text-sm text-emerald-400">
+          ✨ {statusMessage}
+        </div>
+      )}
       {error && (
-        <div className="rpg-panel p-4 mb-6 border-rose-600 text-sm text-rose-400">⚠️ {error}</div>
+        <div role="alert" className="rpg-panel p-4 mb-6 border-rose-600 text-sm text-rose-400">⚠️ {error}</div>
       )}
       {loading ? (
         <div className="rpg-panel p-12 text-center rpg-muted font-rpg uppercase tracking-widest text-xs">

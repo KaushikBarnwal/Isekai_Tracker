@@ -3,6 +3,7 @@ import os
 from typing import Optional
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.forms import UserCreationForm
+from django.core.cache import cache
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
 from ninja import NinjaAPI, Schema
@@ -105,6 +106,18 @@ class RegisterInSchema(Schema):
     username: str
     password: str
     password_confirm: str
+    website: Optional[str] = ""
+
+
+def _enforce_rate_limit(request, action: str, limit: int = 10, window_seconds: int = 300):
+    """Simple per-IP rate limiter to protect auth endpoints from brute-force and spam."""
+    forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    client_ip = forwarded_for.split(",")[0].strip() if forwarded_for else request.META.get("REMOTE_ADDR", "unknown")
+    cache_key = f"ratelimit:{action}:{client_ip}"
+    attempts = cache.get(cache_key, 0)
+    if attempts >= limit:
+        raise HttpError(429, "Too many attempts. Please wait a few minutes and try again.")
+    cache.set(cache_key, attempts + 1, timeout=window_seconds)
 
 
 class SyncOutSchema(Schema):
@@ -150,6 +163,7 @@ def auth_me(request):
 @api.post("/auth/login", auth=None, response=AuthStatusSchema, tags=["Auth"])
 def auth_login(request, payload: LoginInSchema):
     """Authenticate a user via Django session."""
+    _enforce_rate_limit(request, "login", limit=12, window_seconds=300)
     user = authenticate(request, username=payload.username, password=payload.password)
     if user is None:
         raise HttpError(401, "Invalid username or password.")
@@ -160,6 +174,9 @@ def auth_login(request, payload: LoginInSchema):
 @api.post("/auth/register", auth=None, response=AuthStatusSchema, tags=["Auth"])
 def auth_register(request, payload: RegisterInSchema):
     """Register a new hero account and start an authenticated session."""
+    _enforce_rate_limit(request, "register", limit=8, window_seconds=300)
+    if payload.website and payload.website.strip():
+        raise HttpError(400, "Unable to complete registration.")
     form = UserCreationForm(
         data={
             "username": payload.username,

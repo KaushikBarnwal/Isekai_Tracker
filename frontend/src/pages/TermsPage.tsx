@@ -1,6 +1,12 @@
 import { Link } from 'react-router-dom';
+import { usePageMeta } from '../hooks/usePageMeta';
 
 export function TermsPage() {
+  usePageMeta(
+    'Terms of Service | Isekai Tracker',
+    'Terms and conditions governing use of the Isekai Tracker fitness RPG application.'
+  );
+
   return (
     <div className="max-w-4xl mx-auto px-4 py-12">
       <div className="rpg-panel rpg-ornament p-6 md:p-10 space-y-6">

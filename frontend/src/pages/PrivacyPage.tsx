@@ -1,6 +1,12 @@
 import { Link } from 'react-router-dom';
+import { usePageMeta } from '../hooks/usePageMeta';
 
 export function PrivacyPage() {
+  usePageMeta(
+    'Privacy Policy | Isekai Tracker',
+    'How Isekai Tracker handles your Google Fit activity data, OAuth tokens, and account privacy.'
+  );
+
   return (
     <div className="max-w-4xl mx-auto px-4 py-12">
       <div className="rpg-panel rpg-ornament p-6 md:p-10 space-y-6">

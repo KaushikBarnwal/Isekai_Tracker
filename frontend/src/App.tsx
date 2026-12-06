@@ -7,6 +7,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { HomePage } from './pages/HomePage';
 import { InventoryPage } from './pages/InventoryPage';
 import { LoginPage } from './pages/LoginPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
@@ -87,8 +88,11 @@ export function App() {
             path="/profile"
             element={username ? <ProfilePage /> : <Navigate to="/login" replace />}
           />
+          <Route
+            path="*"
+            element={<NotFoundPage isAuthenticated={Boolean(username)} />}
+          />
         </Route>
-        <Route path="*" element={<Navigate to={username ? '/dashboard' : '/'} replace />} />
       </Routes>
     </BrowserRouter>
   );

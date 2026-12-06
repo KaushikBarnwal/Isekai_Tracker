@@ -1,12 +1,17 @@
 import { useState, type SubmitEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiClient, ApiError } from '../api/client';
+import { usePageMeta } from '../hooks/usePageMeta';
 
 interface LoginPageProps {
   onLoginSuccess: (username: string) => void;
 }
 
 export function LoginPage({ onLoginSuccess }: LoginPageProps) {
+  usePageMeta(
+    'Sign In | Isekai Tracker',
+    'Sign in to your Isekai Tracker hero account to view your stronghold, inventory, and adventure chronicles.'
+  );
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -14,10 +19,19 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
   const [submitting, setSubmitting] = useState(false);
   async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
+    const cleanUsername = username.trim();
+    if (!cleanUsername) {
+      setError('Please enter your hero username.');
+      return;
+    }
+    if (!password) {
+      setError('Please enter your password.');
+      return;
+    }
     setError(null);
     setSubmitting(true);
     try {
-      const res = await apiClient.login(username, password);
+      const res = await apiClient.login(cleanUsername, password);
       if (res.authenticated && res.username) {
         onLoginSuccess(res.username);
         navigate('/dashboard', { replace: true });
@@ -30,10 +44,10 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
   }
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
-      <div className="rpg-panel rpg-ornament w-full max-w-md p-8">
+    <div className="min-h-[78vh] flex items-center justify-center px-4 py-12">
+      <div className="rpg-panel rpg-ornament w-full max-w-md p-6 sm:p-8">
         <div className="text-center mb-7">
-          <div className="text-4xl mb-3">⚔️</div>
+          <div className="text-4xl mb-3" aria-hidden="true">⚔️</div>
           <h1 className="font-rpg text-2xl font-bold rpg-accent-text tracking-wide">
             Return to Stronghold
           </h1>
@@ -42,35 +56,43 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
           </p>
         </div>
         {error && (
-          <div className="rpg-panel p-3.5 mb-5 border-rose-600 text-xs text-rose-400">
+          <div role="alert" className="rpg-panel p-3.5 mb-5 border-rose-600 text-xs text-rose-400">
             ⚠️ {error}
           </div>
         )}
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div>
-            <label className="block text-[11px] font-rpg font-bold uppercase tracking-widest rpg-muted mb-1.5">
+            <label
+              htmlFor="login-username"
+              className="block text-[11px] font-rpg font-bold uppercase tracking-widest rpg-muted mb-1.5"
+            >
               Hero Username
             </label>
             <input
+              id="login-username"
               type="text"
               required
+              autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               className="rpg-input w-full px-3.5 py-2.5 text-sm"
-              placeholder="Enter username"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-rpg font-bold uppercase tracking-widest rpg-muted mb-1.5">
+            <label
+              htmlFor="login-password"
+              className="block text-[11px] font-rpg font-bold uppercase tracking-widest rpg-muted mb-1.5"
+            >
               Password
             </label>
             <input
+              id="login-password"
               type="password"
               required
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="rpg-input w-full px-3.5 py-2.5 text-sm"
-              placeholder="••••••••"
             />
           </div>
           <button

@@ -1,12 +1,17 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient, ApiError } from '../api/client';
+import { usePageMeta } from '../hooks/usePageMeta';
 import type { ProfileData } from '../types/api';
 
 export function ProfilePage() {
+  usePageMeta(
+    'Hero Profile & DNA | Isekai Tracker',
+    'Customize your hero visual description and AI generation seed for Isekai Tracker chronicles.'
+  );
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [visualDescription, setVisualDescription] = useState('');
-  const [aiSeed, setAiSeed] = useState<number>(42);
+  const [aiSeed, setAiSeed] = useState<string>('42');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -19,7 +24,7 @@ export function ProfilePage() {
         if (!active) return;
         setProfile(res);
         setVisualDescription(res.visual_description);
-        setAiSeed(res.ai_seed);
+        setAiSeed(String(res.ai_seed));
       })
       .catch((err) => {
         if (active) setError(err instanceof ApiError ? err.message : 'Failed to load profile.');
@@ -33,16 +38,28 @@ export function ProfilePage() {
   }, []);
   async function handleSave(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
+    const trimmedDesc = visualDescription.trim();
+    const parsedSeed = Number.parseInt(aiSeed, 10);
+    if (trimmedDesc.length < 10) {
+      setError('Visual description must be at least 10 characters.');
+      setStatusMessage(null);
+      return;
+    }
+    if (Number.isNaN(parsedSeed) || parsedSeed < 0) {
+      setError('AI generation seed must be a non-negative integer.');
+      setStatusMessage(null);
+      return;
+    }
     setSaving(true);
     setError(null);
     setStatusMessage(null);
     try {
       const updated = await apiClient.updateProfile({
-        visual_description: visualDescription,
-        ai_seed: Number(aiSeed),
+        visual_description: trimmedDesc,
+        ai_seed: parsedSeed,
       });
       setProfile(updated);
-      setStatusMessage('Hero narrative DNA updated!');
+      setStatusMessage('Hero narrative DNA updated successfully!');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to update profile.');
     } finally {
@@ -59,7 +76,7 @@ export function ProfilePage() {
   if (!profile) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-16">
-        <div className="rpg-panel p-6 border-rose-600 text-rose-400">
+        <div role="alert" className="rpg-panel p-6 border-rose-600 text-rose-400">
           ⚠️ {error || 'Profile unavailable.'}
         </div>
       </div>
@@ -69,14 +86,14 @@ export function ProfilePage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-10 pt-14 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 min-w-0">
           <div
-            className="w-12 h-12 rounded-sm border-2 flex items-center justify-center text-2xl"
+            className="w-12 h-12 rounded-sm border-2 flex items-center justify-center text-2xl flex-shrink-0"
             style={{ borderColor: 'var(--rpg-accent)', background: 'var(--rpg-accent-dim)' }}
           >
             🧙‍♂️
           </div>
-          <div>
+          <div className="min-w-0">
             <h1 className="font-rpg text-2xl font-bold rpg-heading tracking-wide">
               Hero Profile &amp; DNA
             </h1>
@@ -87,31 +104,33 @@ export function ProfilePage() {
         </div>
         <Link
           to="/dashboard"
-          className="rpg-btn rpg-panel px-4 py-2 text-sm rpg-accent-text hover:brightness-125 tracking-wide self-start"
+          className="rpg-btn rpg-panel px-4 py-2 text-sm rpg-accent-text hover:brightness-125 tracking-wide self-start flex-shrink-0"
         >
           ← Stronghold
         </Link>
       </div>
       {statusMessage && (
-        <div className="rpg-panel p-4 border-emerald-600 text-sm text-emerald-400">
+        <div role="status" className="rpg-panel p-4 border-emerald-600 text-sm text-emerald-400">
           ✨ {statusMessage}
         </div>
       )}
       {error && (
-        <div className="rpg-panel p-4 border-rose-600 text-sm text-rose-400">⚠️ {error}</div>
+        <div role="alert" className="rpg-panel p-4 border-rose-600 text-sm text-rose-400">
+          ⚠️ {error}
+        </div>
       )}
       <div className="rpg-panel rpg-ornament p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-        <div>
+        <div className="min-w-0">
           <span className="text-[10px] font-rpg font-bold uppercase tracking-widest rpg-muted">
             Username
           </span>
-          <p className="font-rpg font-bold rpg-heading mt-0.5">{profile.username}</p>
+          <p className="font-rpg font-bold rpg-heading mt-0.5 break-words">{profile.username}</p>
         </div>
-        <div>
+        <div className="min-w-0">
           <span className="text-[10px] font-rpg font-bold uppercase tracking-widest rpg-muted">
             Linked Email
           </span>
-          <p className="rpg-heading mt-0.5">{profile.email || 'Not set'}</p>
+          <p className="rpg-heading mt-0.5 break-all">{profile.email || 'Not linked yet'}</p>
         </div>
         <div>
           <span className="text-[10px] font-rpg font-bold uppercase tracking-widest rpg-muted">
@@ -132,26 +151,38 @@ export function ProfilePage() {
           </p>
         </div>
       </div>
-      <form onSubmit={handleSave} className="rpg-panel p-6 space-y-4">
+      <form onSubmit={handleSave} noValidate className="rpg-panel p-6 space-y-4">
         <div>
-          <label className="block text-[11px] font-rpg font-bold uppercase tracking-widest rpg-muted mb-1.5">
+          <label
+            htmlFor="profile-visual-desc"
+            className="block text-[11px] font-rpg font-bold uppercase tracking-widest rpg-muted mb-1.5"
+          >
             Visual Description (AI Prompt DNA)
           </label>
           <textarea
+            id="profile-visual-desc"
             rows={4}
+            required
+            minLength={10}
             value={visualDescription}
             onChange={(e) => setVisualDescription(e.target.value)}
             className="rpg-input w-full px-3.5 py-2.5 text-sm"
           />
         </div>
         <div>
-          <label className="block text-[11px] font-rpg font-bold uppercase tracking-widest rpg-muted mb-1.5">
+          <label
+            htmlFor="profile-ai-seed"
+            className="block text-[11px] font-rpg font-bold uppercase tracking-widest rpg-muted mb-1.5"
+          >
             AI Generation Seed
           </label>
           <input
+            id="profile-ai-seed"
             type="number"
+            min={0}
+            required
             value={aiSeed}
-            onChange={(e) => setAiSeed(Number(e.target.value))}
+            onChange={(e) => setAiSeed(e.target.value)}
             className="rpg-input w-40 px-3.5 py-2 text-sm"
             style={{ fontFamily: 'var(--font-mono)' }}
           />
