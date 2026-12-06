@@ -1,11 +1,14 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+import math
 import os
 from typing import Optional
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.forms import UserCreationForm
 from django.core.cache import cache
+from django.db.models import Count, Q
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.timezone import localdate
 from ninja import NinjaAPI, Schema
 from ninja.errors import HttpError
@@ -13,7 +16,21 @@ from ninja.security import SessionAuth
 from players.models import PlayerProfile, InventoryItem
 from tracker.fit_service import FitService
 from tracker.models import DailyStepLog
+from tracker.services import apply_exp_and_level_ups
 from quests.models import DailyStory
+
+
+HERO_CLASSES = [
+    "Novice",
+    "Shadow Strider",
+    "Arcane Ranger",
+    "Iron Vanguard",
+    "Blade Dancer",
+    "Chrono Mage",
+    "Dawn Paladin",
+]
+
+HERO_AVATARS = ["🧙‍♂️", "⚔️", "🏹", "🛡️", "🧝‍♀️", "🐉", "🦊", "⚡"]
 
 
 api = NinjaAPI(
@@ -43,6 +60,14 @@ class InventoryItemSchema(Schema):
     item: ItemSchema
 
 
+class ActiveBuffsSchema(Schema):
+    exp_multiplier: float
+    exp_buff_until: Optional[datetime] = None
+    vitality_hp_bonus: int
+    vitality_mana_bonus: int
+    vitality_buff_until: Optional[datetime] = None
+
+
 class PlayerStatsSchema(Schema):
     username: str
     email: str
@@ -53,10 +78,24 @@ class PlayerStatsSchema(Schema):
     hp: int
     mana: int
     character_class: str
+    avatar_emoji: str
     current_location: str
     world_region: str
     google_fit_connected: bool
     current_streak: int
+    active_buffs: ActiveBuffsSchema
+
+
+def _serialize_active_buffs(player: PlayerProfile) -> dict:
+    has_exp = player.active_exp_multiplier_buff > 1.0
+    has_vit = player.has_active_vitality_buff
+    return {
+        "exp_multiplier": player.active_exp_multiplier_buff if has_exp else 1.0,
+        "exp_buff_until": player.exp_multiplier_buff_until if has_exp else None,
+        "vitality_hp_bonus": player.vitality_buff_hp if has_vit else 0,
+        "vitality_mana_bonus": player.vitality_buff_mana if has_vit else 0,
+        "vitality_buff_until": player.vitality_buff_until if has_vit else None,
+    }
 
 
 class DailyStepPointSchema(Schema):
@@ -122,6 +161,19 @@ class ToggleEquipOutSchema(Schema):
     mana: int
 
 
+class UseConsumableOutSchema(Schema):
+    inventory_id: int
+    remaining_quantity: int
+    removed: bool
+    message: str
+    bonus_exp: int
+    leveled_up: bool
+    new_level: int
+    hp: int
+    mana: int
+    active_buffs: ActiveBuffsSchema
+
+
 class StorySchema(Schema):
     id: int
     date: date
@@ -140,6 +192,20 @@ class StoryArcSchema(Schema):
     region: str
     location: str
     stories: list[StorySchema]
+
+
+class RegionCountSchema(Schema):
+    region: str
+    count: int
+
+
+class ChroniclesPageSchema(Schema):
+    total_stories: int
+    page: int
+    page_size: int
+    total_pages: int
+    regions: list[RegionCountSchema]
+    arcs: list[StoryArcSchema]
 
 
 class AuthStatusSchema(Schema):
@@ -181,6 +247,8 @@ class ProfileOutSchema(Schema):
     username: str
     email: str
     character_class: str
+    avatar_emoji: str
+    daily_step_goal: int
     visual_description: str
     ai_seed: int
     world_region: str
@@ -188,9 +256,14 @@ class ProfileOutSchema(Schema):
     level: int
     exp: int
     google_fit_connected: bool
+    available_classes: list[str]
+    available_avatars: list[str]
 
 
 class ProfileUpdateSchema(Schema):
+    character_class: Optional[str] = None
+    avatar_emoji: Optional[str] = None
+    daily_step_goal: Optional[int] = None
     visual_description: Optional[str] = None
     ai_seed: Optional[int] = None
 
@@ -269,7 +342,7 @@ def get_dashboard(request):
     today = localdate()
     today_log = DailyStepLog.objects.filter(user=request.user, date=today).first()
     today_steps = today_log.steps if today_log else 0
-    step_goal = 10000
+    step_goal = max(player.daily_step_goal or 10000, 1000)
     step_progress_percentage = min((today_steps / step_goal) * 100, 100)
     current_streak, _, _, _ = _compute_streak_summary(request.user, step_goal=step_goal)
     return {
@@ -283,10 +356,12 @@ def get_dashboard(request):
             "hp": player.hp,
             "mana": player.mana,
             "character_class": player.character_class,
+            "avatar_emoji": player.avatar_emoji or "🧙‍♂️",
             "current_location": player.current_location,
             "world_region": player.world_region,
             "google_fit_connected": bool(player.google_refresh_token),
             "current_streak": current_streak,
+            "active_buffs": _serialize_active_buffs(player),
         },
         "today_steps": today_steps,
         "step_goal": step_goal,
@@ -298,8 +373,9 @@ def get_dashboard(request):
 @api.get("/analytics", response=StepAnalyticsSchema, tags=["Analytics"])
 def get_analytics(request, days: int = 14):
     """Return streak metrics and daily step chart history for the last 7, 14, or 30 days."""
+    player, _ = PlayerProfile.objects.get_or_create(user=request.user)
     allowed_days = days if days in (7, 14, 30) else 14
-    step_goal = 10000
+    step_goal = max(player.daily_step_goal or 10000, 1000)
     current_streak, longest_streak, total_steps, steps_by_date = _compute_streak_summary(
         request.user, step_goal=step_goal
     )
@@ -368,21 +444,140 @@ def api_toggle_equip(request, inventory_id: int):
     }
 
 
-@api.get("/chronicles", response=list[StoryArcSchema], tags=["Chronicles"])
-def list_chronicles(request):
-    """Return the player's adventure log grouped by world region (newest first)."""
-    stories = DailyStory.objects.filter(player__user=request.user).order_by("date")
+@api.post("/inventory/{inventory_id}/use", response=UseConsumableOutSchema, tags=["Inventory"])
+def api_use_consumable(request, inventory_id: int):
+    """Consume one unit of a CONSUMABLE item, apply buffs/EXP, and decrement quantity."""
+    player, _ = PlayerProfile.objects.get_or_create(user=request.user)
+    inv_item = get_object_or_404(InventoryItem.objects.select_related("item"), id=inventory_id, player=player)
+    item = inv_item.item
+
+    if item.item_type != "CONSUMABLE":
+        raise HttpError(400, "Only consumable items can be used.")
+
+    now = timezone.now()
+    effects = []
+    bonus_exp = 0
+    levels_gained = []
+
+    if item.exp_multiplier > 1.0:
+        player.exp_multiplier_buff = max(player.active_exp_multiplier_buff, item.exp_multiplier)
+        player.exp_multiplier_buff_until = now + timedelta(hours=24)
+        pct = round((player.exp_multiplier_buff - 1.0) * 100)
+        effects.append(f"+{pct}% EXP boost for 24h")
+
+    if item.hp_bonus > 0 or item.mana_bonus > 0:
+        if item.hp_bonus > 0:
+            player.vitality_buff_hp = max(
+                player.vitality_buff_hp if player.has_active_vitality_buff else 0,
+                item.hp_bonus,
+            )
+            effects.append(f"+{item.hp_bonus} HP for 24h")
+        if item.mana_bonus > 0:
+            player.vitality_buff_mana = max(
+                player.vitality_buff_mana if player.has_active_vitality_buff else 0,
+                item.mana_bonus,
+            )
+            effects.append(f"+{item.mana_bonus} MP for 24h")
+        player.vitality_buff_until = now + timedelta(hours=24)
+
+        bonus_exp = max(5, (item.hp_bonus + item.mana_bonus) // 4)
+        levels_gained = apply_exp_and_level_ups(player, bonus_exp)
+        effects.append(f"+{bonus_exp} instant EXP")
+
+    player.save()
+
+    inv_item.quantity -= 1
+    removed = False
+    if inv_item.quantity <= 0:
+        inv_item.delete()
+        remaining = 0
+        removed = True
+    else:
+        inv_item.save(update_fields=["quantity"])
+        remaining = inv_item.quantity
+
+    effect_summary = ", ".join(effects) if effects else "Vitality restored"
+    level_note = f" Level Up! Reached Lv. {player.level}!" if levels_gained else ""
+    return {
+        "inventory_id": inventory_id,
+        "remaining_quantity": remaining,
+        "removed": removed,
+        "message": f"Used {item.name}: {effect_summary}.{level_note}",
+        "bonus_exp": bonus_exp,
+        "leveled_up": bool(levels_gained),
+        "new_level": player.level,
+        "hp": player.hp,
+        "mana": player.mana,
+        "active_buffs": _serialize_active_buffs(player),
+    }
+
+
+@api.get("/chronicles", response=ChroniclesPageSchema, tags=["Chronicles"])
+def list_chronicles(
+    request,
+    region: Optional[str] = None,
+    search: Optional[str] = None,
+    page: int = 1,
+    page_size: int = 6,
+):
+    """Return paginated and filterable adventure chronicles grouped by world region."""
+    base_qs = DailyStory.objects.filter(player__user=request.user)
+
+    raw_regions = (
+        base_qs.values("world_region")
+        .annotate(count=Count("id"))
+        .order_by("-count", "world_region")
+    )
+    regions = [
+        {"region": row["world_region"] or "Unknown Realm", "count": row["count"]}
+        for row in raw_regions
+    ]
+
+    qs = base_qs
+    if region and region.strip():
+        clean_region = region.strip()
+        if clean_region == "Unknown Realm":
+            qs = qs.filter(Q(world_region__isnull=True) | Q(world_region=""))
+        else:
+            qs = qs.filter(world_region=clean_region)
+
+    if search and search.strip():
+        term = search.strip()
+        qs = qs.filter(
+            Q(memory_summary__icontains=term)
+            | Q(content__icontains=term)
+            | Q(found_item_name__icontains=term)
+            | Q(location_name__icontains=term)
+        )
+
+    qs = qs.order_by("-date", "-id")
+    total_stories = qs.count()
+    safe_size = max(1, min(page_size, 24))
+    total_pages = max(1, math.ceil(total_stories / safe_size))
+    safe_page = max(1, min(page, total_pages))
+
+    offset = (safe_page - 1) * safe_size
+    page_stories = list(qs[offset : offset + safe_size])
+
     arcs: dict[str, dict] = {}
-    for story in stories:
-        region = story.world_region or "Unknown Realm"
-        if region not in arcs:
-            arcs[region] = {
-                "region": region,
+    for story in page_stories:
+        reg = story.world_region or "Unknown Realm"
+        if reg not in arcs:
+            arcs[reg] = {
+                "region": reg,
                 "location": story.location_name or "Uncharted Lands",
                 "stories": [],
             }
-        arcs[region]["stories"].append(story)
-    return list(reversed(list(arcs.values())))
+        arcs[reg]["stories"].append(story)
+
+    return {
+        "total_stories": total_stories,
+        "page": safe_page,
+        "page_size": safe_size,
+        "total_pages": total_pages,
+        "regions": regions,
+        "arcs": list(arcs.values()),
+    }
 
 
 @api.get("/profile", response=ProfileOutSchema, tags=["Profile"])
@@ -393,6 +588,8 @@ def get_profile(request):
         "username": request.user.username,
         "email": request.user.email,
         "character_class": player.character_class,
+        "avatar_emoji": player.avatar_emoji or "🧙‍♂️",
+        "daily_step_goal": player.daily_step_goal or 10000,
         "visual_description": player.visual_description,
         "ai_seed": player.ai_seed,
         "world_region": player.world_region,
@@ -400,14 +597,33 @@ def get_profile(request):
         "level": player.level,
         "exp": player.exp,
         "google_fit_connected": bool(player.google_refresh_token),
+        "available_classes": HERO_CLASSES,
+        "available_avatars": HERO_AVATARS,
     }
 
 
 @api.patch("/profile", response=ProfileOutSchema, tags=["Profile"])
 def update_profile(request, payload: ProfileUpdateSchema):
-    """Update player visual description and AI seed."""
+    """Update player customization, daily step goal, visual description, and AI seed."""
     player, _ = PlayerProfile.objects.get_or_create(user=request.user)
     update_fields = []
+    if payload.character_class is not None:
+        chosen_class = payload.character_class.strip()
+        if chosen_class not in HERO_CLASSES:
+            raise HttpError(400, "Invalid character class selection.")
+        player.character_class = chosen_class
+        update_fields.append("character_class")
+    if payload.avatar_emoji is not None:
+        chosen_avatar = payload.avatar_emoji.strip()
+        if chosen_avatar not in HERO_AVATARS:
+            raise HttpError(400, "Invalid hero avatar selection.")
+        player.avatar_emoji = chosen_avatar
+        update_fields.append("avatar_emoji")
+    if payload.daily_step_goal is not None:
+        if payload.daily_step_goal < 1000 or payload.daily_step_goal > 50000:
+            raise HttpError(400, "Daily step goal must be between 1,000 and 50,000.")
+        player.daily_step_goal = payload.daily_step_goal
+        update_fields.append("daily_step_goal")
     if payload.visual_description is not None:
         player.visual_description = payload.visual_description.strip()
         update_fields.append("visual_description")

@@ -1,7 +1,7 @@
 # import math
 from django.db import models
 from django.contrib.auth.models import User
-from django.contrib import messages
+from django.utils import timezone
 from .fields import EncryptedTextField
 
 # Create your models here.
@@ -29,19 +29,39 @@ class PlayerProfile(models.Model):
         default="Greenleaf Kingdom"
     )
     ai_seed = models.IntegerField(default=42)
+    daily_step_goal = models.PositiveIntegerField(default=10000)
+    avatar_emoji = models.CharField(max_length=16, default="🧙‍♂️")
+    # Temporary Consumable Buffs (24h duration)
+    exp_multiplier_buff = models.FloatField(default=1.0)
+    exp_multiplier_buff_until = models.DateTimeField(null=True, blank=True)
+    vitality_buff_hp = models.PositiveIntegerField(default=0)
+    vitality_buff_mana = models.PositiveIntegerField(default=0)
+    vitality_buff_until = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return f"{self.user.username} - Level {self.level} {self.character_class} ({self.current_location}, {self.world_region})"
 
     @property
+    def active_exp_multiplier_buff(self):
+        if self.exp_multiplier_buff_until and self.exp_multiplier_buff_until > timezone.now():
+            return max(self.exp_multiplier_buff, 1.0)
+        return 1.0
+
+    @property
+    def has_active_vitality_buff(self):
+        return bool(self.vitality_buff_until and self.vitality_buff_until > timezone.now())
+
+    @property
     def hp(self):
         bonus = sum(inv.item.hp_bonus for inv in self.inventory.all() if inv.is_equipped)
-        return self.base_hp + bonus
+        buff = self.vitality_buff_hp if self.has_active_vitality_buff else 0
+        return self.base_hp + bonus + buff
 
     @property
     def mana(self):
         bonus = sum(inv.item.mana_bonus for inv in self.inventory.all() if inv.is_equipped)
-        return self.base_mana + bonus
+        buff = self.vitality_buff_mana if self.has_active_vitality_buff else 0
+        return self.base_mana + bonus + buff
 
     @property
     def exp_to_next_level(self):

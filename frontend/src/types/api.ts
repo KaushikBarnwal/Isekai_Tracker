@@ -3,7 +3,7 @@ export interface AuthStatus {
   username: string | null;
 }
 
-export type ItemType = 'WEAPON' | 'ARMOR' | 'CONSUMABLE' | 'ARTIFACT';
+export type ItemType = 'WEAPON' | 'ARMOR' | 'CONSUMABLE' | 'ARTIFACT' | 'ACCESSORY';
 
 export interface Item {
   id: number;
@@ -24,6 +24,14 @@ export interface InventoryItem {
   item: Item;
 }
 
+export interface ActiveBuffs {
+  exp_multiplier: number;
+  exp_buff_until: string | null;
+  vitality_hp_bonus: number;
+  vitality_mana_bonus: number;
+  vitality_buff_until: string | null;
+}
+
 export interface PlayerStats {
   username: string;
   email: string;
@@ -34,10 +42,12 @@ export interface PlayerStats {
   hp: number;
   mana: number;
   character_class: string;
+  avatar_emoji: string;
   current_location: string;
   world_region: string;
   google_fit_connected: boolean;
   current_streak: number;
+  active_buffs: ActiveBuffs;
 }
 
 export interface DailyStepPoint {
@@ -78,6 +88,19 @@ export interface ToggleEquipResult {
   mana: number;
 }
 
+export interface UseConsumableResult {
+  inventory_id: number;
+  remaining_quantity: number;
+  removed: boolean;
+  message: string;
+  bonus_exp: number;
+  leveled_up: boolean;
+  new_level: number;
+  hp: number;
+  mana: number;
+  active_buffs: ActiveBuffs;
+}
+
 export interface DailyStory {
   id: number;
   date: string;
@@ -98,10 +121,26 @@ export interface StoryArc {
   stories: DailyStory[];
 }
 
+export interface RegionCount {
+  region: string;
+  count: number;
+}
+
+export interface ChroniclesPageData {
+  total_stories: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  regions: RegionCount[];
+  arcs: StoryArc[];
+}
+
 export interface ProfileData {
   username: string;
   email: string;
   character_class: string;
+  avatar_emoji: string;
+  daily_step_goal: number;
   visual_description: string;
   ai_seed: number;
   world_region: string;
@@ -109,9 +148,14 @@ export interface ProfileData {
   level: number;
   exp: number;
   google_fit_connected: boolean;
+  available_classes: string[];
+  available_avatars: string[];
 }
 
 export interface ProfileUpdatePayload {
+  character_class?: string;
+  avatar_emoji?: string;
+  daily_step_goal?: number;
   visual_description?: string;
   ai_seed?: number;
 }

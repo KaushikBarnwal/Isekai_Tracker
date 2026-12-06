@@ -1,13 +1,14 @@
 import type {
   AuthStatus,
+  ChroniclesPageData,
   DashboardData,
   InventoryItem,
   ProfileData,
   ProfileUpdatePayload,
   StepAnalyticsData,
-  StoryArc,
   SyncResult,
   ToggleEquipResult,
+  UseConsumableResult,
 } from '../types/api';
 
 function getCookie(name: string): string | null {
@@ -54,6 +55,13 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export interface ChroniclesQueryParams {
+  region?: string;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}
+
 export const apiClient = {
   getAuthMe: () => request<AuthStatus>('/api/auth/me'),
   login: (username: string, password: string) =>
@@ -75,7 +83,19 @@ export const apiClient = {
     request<ToggleEquipResult>(`/api/inventory/${inventoryId}/toggle-equip`, {
       method: 'POST',
     }),
-  getChronicles: () => request<StoryArc[]>('/api/chronicles'),
+  useConsumable: (inventoryId: number) =>
+    request<UseConsumableResult>(`/api/inventory/${inventoryId}/use`, {
+      method: 'POST',
+    }),
+  getChronicles: (params: ChroniclesQueryParams = {}) => {
+    const query = new URLSearchParams();
+    if (params.region) query.set('region', params.region);
+    if (params.search) query.set('search', params.search);
+    if (params.page) query.set('page', String(params.page));
+    if (params.pageSize) query.set('page_size', String(params.pageSize));
+    const qs = query.toString();
+    return request<ChroniclesPageData>(`/api/chronicles${qs ? `?${qs}` : ''}`);
+  },
   getProfile: () => request<ProfileData>('/api/profile'),
   updateProfile: (payload: ProfileUpdatePayload) =>
     request<ProfileData>('/api/profile', {

@@ -161,7 +161,7 @@ export function DashboardPage() {
                     className="absolute inset-0 rounded"
                     style={{ boxShadow: 'inset 0 0 20px var(--rpg-glow)' }}
                   />
-                  🧙‍♂️
+                  {player.avatar_emoji || '🧙‍♂️'}
                 </div>
               </div>
               <div>
@@ -222,6 +222,55 @@ export function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* ACTIVE CONSUMABLE BUFFS */}
+      {(player.active_buffs.exp_multiplier > 1 ||
+        player.active_buffs.vitality_hp_bonus > 0 ||
+        player.active_buffs.vitality_mana_bonus > 0) && (
+        <div
+          className="rpg-panel p-4 mb-6 flex flex-wrap items-center justify-between gap-3 border-amber-500/50"
+          role="status"
+        >
+          <span className="font-rpg text-xs font-bold uppercase tracking-widest rpg-accent-text">
+            🧪 Active Guild Buffs
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {player.active_buffs.exp_multiplier > 1 && (
+              <span
+                className="rpg-tag text-amber-300"
+                style={{
+                  borderColor: 'rgba(212,160,23,0.45)',
+                  background: 'rgba(212,160,23,0.12)',
+                }}
+              >
+                🌟 {Math.round((player.active_buffs.exp_multiplier - 1) * 100)}% EXP Boost (24h)
+              </span>
+            )}
+            {player.active_buffs.vitality_hp_bonus > 0 && (
+              <span
+                className="rpg-tag text-rose-300"
+                style={{
+                  borderColor: 'rgba(220,38,38,0.4)',
+                  background: 'rgba(220,38,38,0.12)',
+                }}
+              >
+                ❤️ +{player.active_buffs.vitality_hp_bonus} HP Surge
+              </span>
+            )}
+            {player.active_buffs.vitality_mana_bonus > 0 && (
+              <span
+                className="rpg-tag text-blue-300"
+                style={{
+                  borderColor: 'rgba(59,130,246,0.4)',
+                  background: 'rgba(59,130,246,0.12)',
+                }}
+              >
+                ✨ +{player.active_buffs.vitality_mana_bonus} MP Surge
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* STATS ROW (3 Columns) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">

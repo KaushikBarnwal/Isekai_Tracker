@@ -74,6 +74,28 @@ def check_for_loot(player_profile, steps):
 def calculate_required_exp(current_level):
     return math.floor(BASE_XP_REQ * (current_level ** LEVEL_EXPONENT))
 
+def apply_exp_and_level_ups(player_profile, exp_amount):
+    """Add EXP to a player profile, process level-ups and region unlocks, and return levels gained."""
+    player_profile.exp += exp_amount
+    levels_gained = []
+    while True:
+        req_exp = calculate_required_exp(player_profile.level)
+        if player_profile.exp >= req_exp:
+            player_profile.exp -= req_exp
+            player_profile.level += 1
+            player_profile.base_hp += 10
+            player_profile.base_mana += 2
+            if player_profile.level in WORLD_REGIONS:
+                new_zone = WORLD_REGIONS[player_profile.level]
+                player_profile.current_location = new_zone["location"]
+                player_profile.world_region = new_zone["region"]
+                logger.info(f"🗺️ DISCOVERY: Reached {player_profile.current_location}")
+            levels_gained.append(player_profile.level)
+            player_profile.save()
+        else:
+            break
+    return levels_gained
+
 def process_daily_steps(player_profile, step_log):
     """
     The core engine: Converts steps to EXP, handles leveling, 
@@ -83,44 +105,25 @@ def process_daily_steps(player_profile, step_log):
         logger.warning(f"Attempted to re-process log {step_log.id}")
         return False
     # 2. EXP Calculation
-    # Find any equipped items that give an EXP boost
+    # Find any equipped items and active consumable buffs that give an EXP boost
     exp_boost = 1.0
     equipped_items = player_profile.inventory.filter(is_equipped=True)
     for item in equipped_items:
         if item.item.exp_multiplier > 1.0:
             # Example: if you have a 1.2x item and a 1.1x item, it stacks!
             exp_boost *= item.item.exp_multiplier
+    if player_profile.active_exp_multiplier_buff > 1.0:
+        exp_boost *= player_profile.active_exp_multiplier_buff
     # Apply the boost to today's steps!
     base_exp = math.floor(step_log.steps * EXP_PER_STEP)
     total_exp_gained = math.floor(base_exp * exp_boost)
-    player_profile.exp += total_exp_gained
     logger.info(f"⚔️ {player_profile.user.username}: +{total_exp_gained} EXP from {step_log.steps} steps.")
-    # List to collect levels reached for scheduled storytelling
-    levels_gained = []
+
     # 3. Processing Levels & Region Discoveries
-    any_level_up_occurred = False                  
-    while True:
-        req_exp = calculate_required_exp(player_profile.level)
-        if player_profile.exp >= req_exp:
-            # Level Up
-            player_profile.exp -= req_exp
-            player_profile.level += 1
-            player_profile.base_hp += 10
-            player_profile.base_mana += 2
-            any_level_up_occurred = True
-            # Check for New Regions
-            if player_profile.level in WORLD_REGIONS:
-                new_zone = WORLD_REGIONS[player_profile.level]
-                player_profile.current_location = new_zone["location"]
-                player_profile.world_region = new_zone["region"]
-                logger.info(f"🗺️ DISCOVERY: Reached {player_profile.current_location}")
-            # Store this milestone level for the queue
-            levels_gained.append(player_profile.level)
-            # Save state before calling AI
-            player_profile.save()
-            print(f"--- ✨ Level Up! Now Level {player_profile.level}. Queuing Chapter... ---")
-        else:
-            break
+    levels_gained = apply_exp_and_level_ups(player_profile, total_exp_gained)
+    any_level_up_occurred = len(levels_gained) > 0
+    for lv in levels_gained:
+        print(f"--- ✨ Level Up! Now Level {lv}. Queuing Chapter... ---")
     # Save to DB before creating PendingStory
     player_profile.refresh_from_db()
 
