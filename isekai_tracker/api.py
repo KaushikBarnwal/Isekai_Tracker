@@ -1,9 +1,15 @@
 from datetime import date
+import os
 from typing import Optional
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.forms import UserCreationForm
+from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
 from ninja import NinjaAPI, Schema
+from ninja.errors import HttpError
 from ninja.security import SessionAuth
 from players.models import PlayerProfile, InventoryItem
+from tracker.fit_service import FitService
 from tracker.models import DailyStepLog
 from quests.models import DailyStory
 
@@ -85,10 +91,98 @@ class StoryArcSchema(Schema):
     stories: list[StorySchema]
 
 
+class AuthStatusSchema(Schema):
+    authenticated: bool
+    username: Optional[str] = None
+
+
+class LoginInSchema(Schema):
+    username: str
+    password: str
+
+
+class RegisterInSchema(Schema):
+    username: str
+    password: str
+    password_confirm: str
+
+
+class SyncOutSchema(Schema):
+    synced: bool
+    steps: Optional[int] = None
+    message: str
+    needs_oauth: bool = False
+
+
+class ProfileOutSchema(Schema):
+    username: str
+    email: str
+    character_class: str
+    visual_description: str
+    ai_seed: int
+    world_region: str
+    current_location: str
+    level: int
+    exp: int
+    google_fit_connected: bool
+
+
+class ProfileUpdateSchema(Schema):
+    visual_description: Optional[str] = None
+    ai_seed: Optional[int] = None
+
+
 @api.get("/health", auth=None, tags=["System"])
 def health_check(request):
     """Public health check endpoint."""
     return {"status": "ok"}
+
+
+@api.get("/auth/me", auth=None, response=AuthStatusSchema, tags=["Auth"])
+def auth_me(request):
+    """Return current session authentication status and ensure CSRF cookie is set."""
+    get_token(request)
+    if request.user.is_authenticated:
+        return {"authenticated": True, "username": request.user.username}
+    return {"authenticated": False, "username": None}
+
+
+@api.post("/auth/login", auth=None, response=AuthStatusSchema, tags=["Auth"])
+def auth_login(request, payload: LoginInSchema):
+    """Authenticate a user via Django session."""
+    user = authenticate(request, username=payload.username, password=payload.password)
+    if user is None:
+        raise HttpError(401, "Invalid username or password.")
+    login(request, user)
+    return {"authenticated": True, "username": user.username}
+
+
+@api.post("/auth/register", auth=None, response=AuthStatusSchema, tags=["Auth"])
+def auth_register(request, payload: RegisterInSchema):
+    """Register a new hero account and start an authenticated session."""
+    form = UserCreationForm(
+        data={
+            "username": payload.username,
+            "password1": payload.password,
+            "password2": payload.password_confirm,
+        }
+    )
+    if not form.is_valid():
+        errors = []
+        for field_errors in form.errors.values():
+            errors.extend(field_errors)
+        raise HttpError(400, " ".join(errors) or "Invalid registration details.")
+    user = form.save()
+    PlayerProfile.objects.get_or_create(user=user)
+    login(request, user)
+    return {"authenticated": True, "username": user.username}
+
+
+@api.post("/auth/logout", response=AuthStatusSchema, tags=["Auth"])
+def auth_logout(request):
+    """Log out the current user."""
+    logout(request)
+    return {"authenticated": False, "username": None}
 
 
 @api.get("/dashboard", response=DashboardSchema, tags=["Player"])
@@ -177,3 +271,108 @@ def list_chronicles(request):
             }
         arcs[region]["stories"].append(story)
     return list(reversed(list(arcs.values())))
+
+
+@api.get("/profile", response=ProfileOutSchema, tags=["Profile"])
+def get_profile(request):
+    """Return editable hero profile and narrative DNA."""
+    player, _ = PlayerProfile.objects.get_or_create(user=request.user)
+    return {
+        "username": request.user.username,
+        "email": request.user.email,
+        "character_class": player.character_class,
+        "visual_description": player.visual_description,
+        "ai_seed": player.ai_seed,
+        "world_region": player.world_region,
+        "current_location": player.current_location,
+        "level": player.level,
+        "exp": player.exp,
+        "google_fit_connected": bool(player.google_refresh_token),
+    }
+
+
+@api.patch("/profile", response=ProfileOutSchema, tags=["Profile"])
+def update_profile(request, payload: ProfileUpdateSchema):
+    """Update player visual description and AI seed."""
+    player, _ = PlayerProfile.objects.get_or_create(user=request.user)
+    update_fields = []
+    if payload.visual_description is not None:
+        player.visual_description = payload.visual_description.strip()
+        update_fields.append("visual_description")
+    if payload.ai_seed is not None:
+        player.ai_seed = payload.ai_seed
+        update_fields.append("ai_seed")
+    if update_fields:
+        player.save(update_fields=update_fields)
+    return get_profile(request)
+
+
+@api.post("/sync", response=SyncOutSchema, tags=["Fit"])
+def api_sync_google_fit(request):
+    """Sync today's Google Fit step snapshot for the authenticated hero."""
+    player, _ = PlayerProfile.objects.get_or_create(user=request.user)
+    if not player.google_refresh_token:
+        return {
+            "synced": False,
+            "message": "Google Fit is not linked yet.",
+            "needs_oauth": True,
+        }
+    creds_dict = {
+        "token": player.google_access_token,
+        "refresh_token": player.google_refresh_token,
+        "token_uri": "https://oauth2.googleapis.com/token",
+        "client_id": os.getenv("GOOGLE_CLIENT_ID"),
+        "client_secret": os.getenv("GOOGLE_CLIENT_SECRET"),
+    }
+    try:
+        real_steps, updated_creds = FitService.get_steps(creds_dict)
+    except Exception as e:
+        if "invalid_grant" in str(e):
+            player.google_access_token = None
+            player.google_refresh_token = None
+            player.save(update_fields=["google_access_token", "google_refresh_token"])
+        raise HttpError(502, f"Connection to Google Fit lost ({str(e)}). Please re-link your account.")
+    if updated_creds:
+        updated = False
+        if updated_creds.get("token") != player.google_access_token:
+            player.google_access_token = updated_creds["token"]
+            updated = True
+        if updated_creds.get("refresh_token") and updated_creds.get("refresh_token") != player.google_refresh_token:
+            player.google_refresh_token = updated_creds["refresh_token"]
+            updated = True
+        if updated:
+            player.save(update_fields=["google_access_token", "google_refresh_token"])
+    step_log, _ = DailyStepLog.objects.get_or_create(
+        user=request.user,
+        date=date.today(),
+        defaults={"steps": real_steps, "is_processed": False},
+    )
+    if not step_log.is_processed:
+        step_log.steps = real_steps
+        step_log.save()
+        return {
+            "synced": True,
+            "steps": real_steps,
+            "message": f"Synced {real_steps} steps! The cron will process your rewards at midnight. ⚔️",
+            "needs_oauth": False,
+        }
+    return {
+        "synced": True,
+        "steps": step_log.steps,
+        "message": "Today's deeds are already written in the stars.",
+        "needs_oauth": False,
+    }
+
+
+@api.post("/unsync", response=SyncOutSchema, tags=["Fit"])
+def api_unsync_google_fit(request):
+    """Disconnect Google Fit tokens for the authenticated hero."""
+    player, _ = PlayerProfile.objects.get_or_create(user=request.user)
+    player.google_access_token = None
+    player.google_refresh_token = None
+    player.save(update_fields=["google_access_token", "google_refresh_token"])
+    return {
+        "synced": False,
+        "message": "Google Fit disconnected successfully. Take a rest, hero!",
+        "needs_oauth": False,
+    }

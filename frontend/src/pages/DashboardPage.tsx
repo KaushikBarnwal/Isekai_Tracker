@@ -1,0 +1,395 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { apiClient, ApiError } from '../api/client';
+import type { DashboardData, InventoryItem } from '../types/api';
+
+function ActiveGearTile({
+  label,
+  emoji,
+  slot,
+  activeColorClass,
+  activeBorderClass,
+}: {
+  label: string;
+  emoji: string;
+  slot: InventoryItem | null;
+  activeColorClass: string;
+  activeBorderClass: string;
+}) {
+
+  return (
+    <div className="flex flex-col items-center gap-1.5 group">
+      <div
+        className={`w-13 h-13 rounded-sm border-2 flex items-center justify-center transition-all duration-200 group-hover:scale-105 ${
+          slot ? activeBorderClass : 'border-dashed bg-black/10'
+        }`}
+        style={!slot ? { borderColor: 'var(--rpg-border)' } : undefined}
+      >
+        <span className={`text-2xl ${!slot ? 'opacity-20 grayscale' : ''}`}>{emoji}</span>
+      </div>
+      <span
+        className={`text-[9px] font-bold uppercase tracking-wider text-center leading-tight ${
+          slot ? activeColorClass : 'rpg-muted'
+        }`}
+      >
+        {slot ? slot.item.name : label}
+      </span>
+    </div>
+  );
+}
+
+export function DashboardPage() {
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [banner, setBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  useEffect(() => {
+    let active = true;
+    apiClient
+      .getDashboard()
+      .then((res) => {
+        if (active) setData(res);
+      })
+      .catch((err) => {
+        if (active) {
+          setBanner({
+            type: 'error',
+            text: err instanceof ApiError ? err.message : 'Failed to load stronghold.',
+          });
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  async function handleSyncDestiny() {
+    if (!data?.player.google_fit_connected) {
+      window.location.href = '/login-fit/';
+      return;
+    }
+    setSyncing(true);
+    setBanner(null);
+    try {
+      const res = await apiClient.syncFit();
+      if (res.needs_oauth) {
+        window.location.href = '/login-fit/';
+        return;
+      }
+      setBanner({ type: 'success', text: res.message });
+      const refreshed = await apiClient.getDashboard();
+      setData(refreshed);
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: err instanceof ApiError ? err.message : 'Failed to sync Google Fit.',
+      });
+    } finally {
+      setSyncing(false);
+    }
+  }
+  async function handleSeverConnection() {
+    setBanner(null);
+    try {
+      const res = await apiClient.unsyncFit();
+      setBanner({ type: 'success', text: res.message });
+      const refreshed = await apiClient.getDashboard();
+      setData(refreshed);
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: err instanceof ApiError ? err.message : 'Failed to disconnect Google Fit.',
+      });
+    }
+  }
+  if (loading) {
+    return (
+      <div className="max-w-6xl mx-auto px-4 py-16 text-center rpg-muted font-rpg tracking-widest uppercase text-xs">
+        Summoning your Stronghold...
+      </div>
+    );
+  }
+  if (!data) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-16">
+        <div className="rpg-panel rpg-ornament p-8 text-center">
+          <span className="text-6xl mb-4 block">🌌</span>
+          <h2 className="font-rpg text-2xl font-bold rpg-heading mb-2">An Empty Destiny</h2>
+          <p className="text-sm rpg-muted">{banner?.text || 'Unable to load hero data.'}</p>
+        </div>
+      </div>
+    );
+  }
+  const { player, today_steps, step_goal, step_progress_percentage, equipment } = data;
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 py-10 pt-14">
+      {banner && (
+        <div
+          className={`rpg-panel p-4 mb-6 flex items-center gap-3 ${
+            banner.type === 'success' ? 'border-emerald-600' : 'border-rose-600'
+          }`}
+        >
+          <span className="text-lg">{banner.type === 'success' ? '✨' : '⚠️'}</span>
+          <span className="text-sm font-medium tracking-wide">{banner.text}</span>
+        </div>
+      )}
+      {/* HERO BANNER */}
+      <div className="rpg-panel rpg-ornament overflow-hidden mb-6">
+        <div className="p-6 md:p-8">
+          <div className="flex flex-col md:flex-row items-center gap-6">
+            {/* LEFT: Avatar + Identity */}
+            <div className="flex items-center gap-5 flex-shrink-0">
+              <div className="relative">
+                <div
+                  className="w-20 h-20 md:w-24 md:h-24 rounded bg-black/30 border-2 flex items-center justify-center text-4xl md:text-5xl relative"
+                  style={{ borderColor: 'var(--rpg-accent)' }}
+                >
+                  <div
+                    className="absolute inset-0 rounded"
+                    style={{ boxShadow: 'inset 0 0 20px var(--rpg-glow)' }}
+                  />
+                  🧙‍♂️
+                </div>
+              </div>
+              <div>
+                <h1 className="font-rpg text-xl md:text-2xl font-bold rpg-heading tracking-wide">
+                  {player.username}
+                </h1>
+                <span
+                  className="inline-block px-2.5 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-widest mt-1 rpg-accent-text"
+                  style={{
+                    background: 'var(--rpg-accent-dim)',
+                    border: '1px solid var(--rpg-accent)',
+                  }}
+                >
+                  {player.character_class}
+                </span>
+              </div>
+            </div>
+            {/* CENTER: Location */}
+            <div className="flex-1 flex items-center gap-3 md:justify-center">
+              <span className="text-3xl md:text-4xl hidden md:block">🗺️</span>
+              <div className="text-center md:text-left">
+                <p className="rpg-muted text-[10px] md:text-xs font-bold uppercase tracking-widest mb-0.5">
+                  {player.world_region}
+                </p>
+                <h2 className="font-rpg text-base md:text-lg font-bold rpg-heading tracking-wide">
+                  {player.current_location}
+                </h2>
+              </div>
+            </div>
+            {/* RIGHT: Hero Level */}
+            <div className="flex-shrink-0">
+              <div
+                className="rpg-panel px-6 py-4 text-center"
+                style={{ borderColor: 'var(--rpg-accent)', borderWidth: '2px' }}
+              >
+                <p className="text-[9px] rpg-muted font-bold uppercase tracking-widest mb-1 font-rpg">
+                  Hero Level
+                </p>
+                <p
+                  className="text-4xl md:text-5xl font-bold rpg-accent-text font-rpg leading-none"
+                  style={{ textShadow: '0 0 20px var(--rpg-glow)' }}
+                >
+                  {player.level}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* STATS ROW (3 Columns) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+        {/* COLUMN 1: Combat Vitals */}
+        <div className="rpg-panel p-5">
+          <h3 className="text-[11px] font-rpg font-bold rpg-muted mb-5 uppercase tracking-widest flex items-center gap-2">
+            <span className="text-rose-400">❤️</span> COMBAT VITALS
+          </h3>
+          <div className="space-y-4">
+            <div>
+              <div className="flex justify-between items-end mb-1.5">
+                <span className="text-rose-400 font-bold tracking-widest uppercase text-xs font-rpg">
+                  HP
+                </span>
+                <span className="text-rose-300 font-mono text-sm" style={{ fontFamily: 'var(--font-mono)' }}>
+                  {player.hp}
+                </span>
+              </div>
+              <div className="stat-bar-track" style={{ borderColor: 'rgba(220,38,38,0.3)' }}>
+                <div className="stat-bar-fill bg-gradient-to-r from-rose-700 to-rose-500 w-full" />
+              </div>
+            </div>
+            <div>
+              <div className="flex justify-between items-end mb-1.5">
+                <span className="text-blue-400 font-bold tracking-widest uppercase text-xs font-rpg">
+                  MP
+                </span>
+                <span className="text-blue-300 font-mono text-sm" style={{ fontFamily: 'var(--font-mono)' }}>
+                  {player.mana}
+                </span>
+              </div>
+              <div className="stat-bar-track" style={{ borderColor: 'rgba(59,130,246,0.3)' }}>
+                <div className="stat-bar-fill bg-gradient-to-r from-blue-700 to-blue-500 w-full" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* COLUMN 2: Progression */}
+        <div className="rpg-panel p-5">
+          <h3 className="text-[11px] font-rpg font-bold rpg-muted mb-5 uppercase tracking-widest flex items-center gap-2">
+            <span className="text-amber-400">⚡</span> PROGRESSION
+          </h3>
+          <div className="space-y-4">
+            <div>
+              <div className="flex justify-between items-end mb-1.5">
+                <span className="rpg-accent-text font-bold tracking-widest uppercase text-[10px] font-rpg">
+                  ✨ Experience
+                </span>
+                <span
+                  className="font-mono text-xs"
+                  style={{ fontFamily: 'var(--font-mono)', color: 'var(--rpg-accent)' }}
+                >
+                  {player.exp} <span className="rpg-muted">/ {player.exp_to_next_level}</span>
+                </span>
+              </div>
+              <div
+                className="stat-bar-track relative"
+                style={{ borderColor: 'rgba(212,160,23,0.3)', height: '20px' }}
+              >
+                <div
+                  className="stat-bar-fill bg-gradient-to-r from-amber-700 to-amber-500"
+                  style={{ width: `${player.exp_progress_percentage}%` }}
+                />
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                  <span
+                    className="text-[9px] font-bold text-white/80 drop-shadow-md uppercase tracking-widest"
+                    style={{ fontFamily: 'var(--font-mono)' }}
+                  >
+                    {player.exp_progress_percentage.toFixed(1)}%
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div>
+              <div className="flex justify-between items-end mb-1.5">
+                <span className="text-emerald-400 font-bold tracking-widest uppercase text-[10px] font-rpg">
+                  👟 Daily Journey
+                </span>
+                <span
+                  className="text-emerald-300 font-mono text-xs"
+                  style={{ fontFamily: 'var(--font-mono)' }}
+                >
+                  {today_steps} <span className="rpg-muted">/ {step_goal}</span>
+                </span>
+              </div>
+              <div
+                className="stat-bar-track relative"
+                style={{ borderColor: 'rgba(16,185,129,0.3)', height: '20px' }}
+              >
+                <div
+                  className="stat-bar-fill bg-gradient-to-r from-emerald-700 to-emerald-500"
+                  style={{ width: `${step_progress_percentage}%` }}
+                />
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                  <span
+                    className="text-[9px] font-bold text-white/80 drop-shadow-md uppercase tracking-widest"
+                    style={{ fontFamily: 'var(--font-mono)' }}
+                  >
+                    {step_progress_percentage.toFixed(1)}%
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* COLUMN 3: Active Gear */}
+        <div className="rpg-panel p-5">
+          <h3 className="text-[11px] font-rpg font-bold rpg-muted mb-4 uppercase tracking-widest flex items-center gap-2">
+            <span className="text-purple-400">🛡️</span> ACTIVE GEAR
+          </h3>
+          <div className="grid grid-cols-2 gap-3">
+            <ActiveGearTile
+              label="Weapon"
+              emoji="⚔️"
+              slot={equipment.weapon}
+              activeColorClass="text-blue-400"
+              activeBorderClass="border-blue-500/50 bg-blue-500/10"
+            />
+            <ActiveGearTile
+              label="Armor"
+              emoji="🛡️"
+              slot={equipment.armor}
+              activeColorClass="text-emerald-400"
+              activeBorderClass="border-emerald-500/50 bg-emerald-500/10"
+            />
+            <ActiveGearTile
+              label="Artifact"
+              emoji="💎"
+              slot={equipment.artifact}
+              activeColorClass="text-purple-400"
+              activeBorderClass="border-purple-500/50 bg-purple-500/10"
+            />
+            <ActiveGearTile
+              label="Consumable"
+              emoji="🧪"
+              slot={equipment.consumable}
+              activeColorClass="text-amber-400"
+              activeBorderClass="border-amber-500/50 bg-amber-500/10"
+            />
+          </div>
+        </div>
+      </div>
+      {/* ACTION BAR */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
+        <button
+          onClick={handleSyncDestiny}
+          disabled={syncing}
+          className="rpg-btn group bg-gradient-to-br from-indigo-700 to-indigo-900 border-2 border-indigo-400/40 hover:border-indigo-300 p-5 flex items-center justify-center gap-3 text-center cursor-pointer disabled:opacity-60"
+          style={{ boxShadow: '0 4px 20px rgba(79,70,229,0.2)' }}
+        >
+          <span className="text-2xl group-hover:rotate-12 transition-transform duration-300 relative z-10">
+            🔄
+          </span>
+          <span className="font-rpg tracking-widest text-sm text-white relative z-10">
+            {syncing
+              ? 'Syncing...'
+              : player.google_fit_connected
+                ? 'Sync Destiny'
+                : 'Connect Google Fit'}
+          </span>
+        </button>
+        <Link
+          to="/inventory"
+          className="rpg-btn group rpg-panel border-2 hover:border-emerald-500/50 p-5 flex items-center justify-center gap-3 text-center"
+        >
+          <span className="text-2xl group-hover:scale-110 transition-transform duration-300">🎒</span>
+          <span className="font-rpg tracking-widest text-sm rpg-heading">Open Bag</span>
+        </Link>
+        <Link
+          to="/chronicles"
+          className="rpg-btn group rpg-panel border-2 hover:border-amber-500/50 p-5 flex items-center justify-center gap-3 text-center"
+        >
+          <span className="text-2xl group-hover:scale-110 transition-transform duration-300">📜</span>
+          <span className="font-rpg tracking-widest text-sm rpg-heading">Read Lore</span>
+        </Link>
+      </div>
+      {/* Sever Connection */}
+      {player.google_fit_connected && (
+        <div className="text-center pt-2 pb-4">
+          <button
+            onClick={handleSeverConnection}
+            className="rpg-muted hover:text-rose-400 text-[10px] font-bold uppercase tracking-widest transition-colors duration-200 inline-flex items-center gap-2 group font-rpg cursor-pointer"
+          >
+            <span className="group-hover:rotate-12 transition-transform">🔌</span> Sever Connection
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -28,7 +28,7 @@ def google_fit_callback(request):
     code_verifier = request.session.pop('code_verifier', None)
     if not state or state != request.GET.get('state'):
         messages.error(request, "Invalid OAuth state parameter. Please try linking Google Fit again.")
-        return redirect('dashboard')
+        return redirect('/dashboard')
     callback_url = request.build_absolute_uri(reverse('google_fit_callback'))
     flow = FitService.get_flow(redirect_uri=callback_url)
     if code_verifier:
@@ -75,7 +75,7 @@ def google_fit_callback(request):
         messages.success(request, f"Google Fit connected successfully! ({request.user.email or 'Account linked'}) 🎉")
     except Exception as e:
         messages.error(request, f"Failed to connect Google Fit: {str(e)}")
-    return redirect('dashboard')
+    return redirect('/dashboard')
 
 @login_required
 def test_isekai_trigger(request, player_id, steps):
@@ -134,7 +134,7 @@ def sync_google_fit(request):
             player.google_refresh_token = None
             player.save(update_fields=['google_access_token', 'google_refresh_token'])
         messages.error(request, f"Connection to Google Fit lost ({str(e)}). Please re-link your account.")
-        return redirect('dashboard')
+        return redirect('/dashboard')
 
     # 2a. Persist a refreshed access token immediately so subsequent syncs use the fresh token.
     if updated_creds:
@@ -147,7 +147,6 @@ def sync_google_fit(request):
             updated = True
         if updated:
             player.save(update_fields=['google_access_token', 'google_refresh_token'])
-
     try:
         # Only store the live step snapshot for today — DO NOT process rewards/stories here.
         # The midnight cron job (sync_google_fit) is responsible for processing EXP, leveling,
@@ -165,15 +164,13 @@ def sync_google_fit(request):
             messages.success(request, f"Synced {real_steps} steps! The cron will process your rewards at midnight. ⚔️")
         else:
             messages.info(request, "Today's deeds are already written in the stars.")
-            
-        return redirect('dashboard')
-        
+        return redirect('/dashboard')
     except Exception as e:
         print(f"Error syncing Fit: {e}")
         import traceback
         traceback.print_exc()
         messages.error(request, f"Connection to Google Fit lost ({str(e)}). Please re-link your account.")
-        return redirect('dashboard')
+        return redirect('/dashboard')
 
 @login_required
 def unsync_google_fit(request):
@@ -182,7 +179,7 @@ def unsync_google_fit(request):
     player.google_refresh_token = None
     player.save()
     messages.success(request, "Google Fit disconnected successfully. Take a rest, hero!")
-    return redirect('dashboard')
+    return redirect('/dashboard')
 
 @login_required
 def sync_and_generate(request):
@@ -193,26 +190,7 @@ def sync_and_generate(request):
         process_daily_steps(player, latest_log)
         if player.current_location != old_location:
             messages.success(request, f"🗺️ NEW REGION UNLOCKED: Welcome to {player.current_location}!")
-    return redirect('dashboard')
-
-@login_required
-def adventure_log(request):
-    from collections import OrderedDict
-    stories = DailyStory.objects.filter(player__user=request.user).order_by('date')
-    # Group stories into arcs by world_region
-    arcs = OrderedDict()
-    for story in stories:
-        region = story.world_region or "Unknown Realm"
-        if region not in arcs:
-            arcs[region] = {
-                'region': region,
-                'location': story.location_name or "Uncharted Lands",
-                'stories': [],
-            }
-        arcs[region]['stories'].append(story)
-    # Reverse the arcs so newest region comes first
-    reversed_arcs = OrderedDict(reversed(list(arcs.items())))
-    return render(request, 'tracker/adventure_log.html', {'arcs': reversed_arcs})
+    return redirect('/dashboard')
 
 def trigger_cron(request, command_name):
     from django.conf import settings

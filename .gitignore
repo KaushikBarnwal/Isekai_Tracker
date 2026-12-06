@@ -1,8 +1,8 @@
 .env
 .env/
-node_modules
-package-lock.json
-package.json
+node_modules/
+staticfiles/
+frontend/dist/
 .vscode
 celerybeat-schedule*
 __pycache__/

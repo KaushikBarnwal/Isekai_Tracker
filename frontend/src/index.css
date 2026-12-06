@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@source "../../templates";
 
 /* ═══════════════════════════════════════════════
    ISEKAI TRACKER — RPG DESIGN SYSTEM
@@ -33,7 +32,7 @@
   --rpg-glow: rgba(212, 160, 23, 0.08);
   --rpg-nav-bg: #0d0d14;
   --rpg-nav-border: #2a2a3a;
-  --rpg-card-shadow: 0 4px 20px rgba(0,0,0,0.6);
+  --rpg-card-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
   --rpg-input-bg: rgba(15, 15, 22, 0.8);
 }
 
@@ -77,7 +76,9 @@ body {
 .rpg-panel::before {
   content: '';
   position: absolute;
-  top: 0; left: 0; right: 0;
+  top: 0;
+  left: 0;
+  right: 0;
   height: 2px;
   background: linear-gradient(90deg, transparent, var(--rpg-accent), transparent);
   opacity: 0.5;
@@ -88,7 +89,7 @@ body {
 .rpg-nav {
   background: var(--rpg-nav-bg);
   border-bottom: 2px solid var(--rpg-border);
-  box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
   transition: background 0.3s ease, border-color 0.3s ease;
 }
 
@@ -116,7 +117,7 @@ body {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(255,255,255,0.06) 0%, transparent 50%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, transparent 50%);
   pointer-events: none;
 }
 
@@ -149,9 +150,11 @@ body {
 .stat-bar-fill::after {
   content: '';
   position: absolute;
-  top: 0; left: 0; right: 0;
+  top: 0;
+  left: 0;
+  right: 0;
   height: 40%;
-  background: linear-gradient(180deg, rgba(255,255,255,0.25), transparent);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.25), transparent);
 }
 
 /* ─── HEADING FONT ─── */
@@ -160,9 +163,15 @@ body {
 }
 
 /* ─── RPG TEXT COLORS (theme aware) ─── */
-.rpg-heading { color: var(--rpg-text-heading); }
-.rpg-muted { color: var(--rpg-text-muted); }
-.rpg-accent-text { color: var(--rpg-accent); }
+.rpg-heading {
+  color: var(--rpg-text-heading);
+}
+.rpg-muted {
+  color: var(--rpg-text-muted);
+}
+.rpg-accent-text {
+  color: var(--rpg-accent);
+}
 
 /* ─── THEME TOGGLE BUTTON ─── */
 .theme-toggle {
@@ -215,26 +224,27 @@ body {
   line-height: 1;
 }
 
-.rpg-ornament::before { top: 8px; left: 10px; }
-.rpg-ornament::after { top: 8px; right: 10px; }
+.rpg-ornament::before {
+  top: 8px;
+  left: 10px;
+}
+.rpg-ornament::after {
+  top: 8px;
+  right: 10px;
+}
 
 /* ─── FORM INPUT OVERRIDES ─── */
-[data-theme="light"] form input,
-[data-theme="light"] form select,
-[data-theme="light"] form textarea {
-  background-color: rgba(250, 243, 228, 0.9) !important;
-  border-color: #c4a870 !important;
-  color: #2c1810 !important;
+.rpg-input {
+  background-color: var(--rpg-input-bg);
+  border: 1px solid var(--rpg-border);
+  color: var(--rpg-text-heading);
+  border-radius: 3px;
 }
 
-[data-theme="light"] form input:focus,
-[data-theme="light"] form select:focus {
-  border-color: #8b6914 !important;
-  box-shadow: 0 0 0 2px rgba(139, 105, 20, 0.2) !important;
-}
-
-[data-theme="light"] form label {
-  color: #5c3a1e !important;
+.rpg-input:focus {
+  outline: none;
+  border-color: var(--rpg-accent);
+  box-shadow: 0 0 0 2px var(--rpg-accent-dim);
 }
 
 /* ─── SCROLLBAR RPG STYLE ─── */
@@ -253,9 +263,4 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--rpg-accent);
-}
-
-/* ─── SHIMMER ANIMATION ─── */
-@keyframes shimmer {
-  100% { transform: translateX(100%); }
 }
