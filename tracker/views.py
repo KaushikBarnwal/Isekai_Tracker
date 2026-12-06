@@ -77,8 +77,14 @@ def google_fit_callback(request):
         messages.error(request, f"Failed to connect Google Fit: {str(e)}")
     return redirect('dashboard')
 
+@login_required
 def test_isekai_trigger(request, player_id, steps):
+    from django.conf import settings
+    if not settings.DEBUG and not request.user.is_staff:
+        return JsonResponse({"status": "Error", "message": "Forbidden"}, status=403)
     player = get_object_or_404(PlayerProfile, id=player_id)
+    if player.user != request.user and not request.user.is_staff:
+        return JsonResponse({"status": "Error", "message": "Forbidden"}, status=403)
     # Check for today's log based ONLY on user and date
     # Then update the steps if it's not processed yet
     step_log, created = DailyStepLog.objects.get_or_create(

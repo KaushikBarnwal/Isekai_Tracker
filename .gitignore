@@ -7,6 +7,7 @@ package.json
 celerybeat-schedule*
 __pycache__/
 **/__pycache__/
+graphify-out/
 *.py[cod]
 *$py.class
 *.pyc
