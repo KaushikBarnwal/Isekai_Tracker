@@ -4,6 +4,7 @@ import type {
   InventoryItem,
   ProfileData,
   ProfileUpdatePayload,
+  StepAnalyticsData,
   StoryArc,
   SyncResult,
   ToggleEquipResult,
@@ -67,6 +68,8 @@ export const apiClient = {
     }),
   logout: () => request<AuthStatus>('/api/auth/logout', { method: 'POST' }),
   getDashboard: () => request<DashboardData>('/api/dashboard'),
+  getAnalytics: (days: 7 | 14 | 30 = 14) =>
+    request<StepAnalyticsData>(`/api/analytics?days=${days}`),
   getInventory: () => request<InventoryItem[]>('/api/inventory'),
   toggleEquip: (inventoryId: number) =>
     request<ToggleEquipResult>(`/api/inventory/${inventoryId}/toggle-equip`, {

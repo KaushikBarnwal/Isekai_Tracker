@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 import os
 from typing import Optional
 from django.contrib.auth import authenticate, login, logout
@@ -6,6 +6,7 @@ from django.contrib.auth.forms import UserCreationForm
 from django.core.cache import cache
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
+from django.utils.timezone import localdate
 from ninja import NinjaAPI, Schema
 from ninja.errors import HttpError
 from ninja.security import SessionAuth
@@ -55,6 +56,55 @@ class PlayerStatsSchema(Schema):
     current_location: str
     world_region: str
     google_fit_connected: bool
+    current_streak: int
+
+
+class DailyStepPointSchema(Schema):
+    date: str
+    label: str
+    steps: int
+    goal_met: bool
+
+
+class StepAnalyticsSchema(Schema):
+    days: int
+    step_goal: int
+    current_streak: int
+    longest_streak: int
+    total_steps: int
+    period_average: int
+    goal_days_in_period: int
+    history: list[DailyStepPointSchema]
+
+
+def _compute_streak_summary(user, step_goal: int = 10000):
+    """Compute current streak, longest streak, and lifetime total steps for a user."""
+    logs = list(DailyStepLog.objects.filter(user=user).order_by("date").values("date", "steps"))
+    total_steps = sum(row["steps"] for row in logs)
+    steps_by_date = {row["date"]: row["steps"] for row in logs}
+    goal_dates = sorted({row["date"] for row in logs if row["steps"] >= step_goal})
+    if not goal_dates:
+        return 0, 0, total_steps, steps_by_date
+    longest_streak = 0
+    running = 0
+    prev_day = None
+    for d in goal_dates:
+        if prev_day is not None and (d - prev_day).days == 1:
+            running += 1
+        else:
+            running = 1
+        if running > longest_streak:
+            longest_streak = running
+        prev_day = d
+    goal_set = set(goal_dates)
+    today = localdate()
+    anchor = today if today in goal_set else (today - timedelta(days=1))
+    current_streak = 0
+    cursor = anchor
+    while cursor in goal_set:
+        current_streak += 1
+        cursor -= timedelta(days=1)
+    return current_streak, longest_streak, total_steps, steps_by_date
 
 
 class DashboardSchema(Schema):
@@ -216,10 +266,12 @@ def get_dashboard(request):
         "artifact": equipped_qs.filter(item__item_type="ARTIFACT").first(),
         "consumable": equipped_qs.filter(item__item_type="CONSUMABLE").first(),
     }
-    today_log = DailyStepLog.objects.filter(user=request.user, date=date.today()).first()
+    today = localdate()
+    today_log = DailyStepLog.objects.filter(user=request.user, date=today).first()
     today_steps = today_log.steps if today_log else 0
     step_goal = 10000
     step_progress_percentage = min((today_steps / step_goal) * 100, 100)
+    current_streak, _, _, _ = _compute_streak_summary(request.user, step_goal=step_goal)
     return {
         "player": {
             "username": request.user.username,
@@ -234,11 +286,54 @@ def get_dashboard(request):
             "current_location": player.current_location,
             "world_region": player.world_region,
             "google_fit_connected": bool(player.google_refresh_token),
+            "current_streak": current_streak,
         },
         "today_steps": today_steps,
         "step_goal": step_goal,
         "step_progress_percentage": step_progress_percentage,
         "equipment": equipment,
+    }
+
+
+@api.get("/analytics", response=StepAnalyticsSchema, tags=["Analytics"])
+def get_analytics(request, days: int = 14):
+    """Return streak metrics and daily step chart history for the last 7, 14, or 30 days."""
+    allowed_days = days if days in (7, 14, 30) else 14
+    step_goal = 10000
+    current_streak, longest_streak, total_steps, steps_by_date = _compute_streak_summary(
+        request.user, step_goal=step_goal
+    )
+    today = localdate()
+    start_date = today - timedelta(days=allowed_days - 1)
+    history = []
+    period_total = 0
+    goal_days_in_period = 0
+    for offset in range(allowed_days):
+        day = start_date + timedelta(days=offset)
+        day_steps = steps_by_date.get(day, 0)
+        goal_met = day_steps >= step_goal
+        period_total += day_steps
+        if goal_met:
+            goal_days_in_period += 1
+        label = day.strftime("%a") if allowed_days == 7 else day.strftime("%b %d").replace(" 0", " ")
+        history.append(
+            {
+                "date": day.isoformat(),
+                "label": label,
+                "steps": day_steps,
+                "goal_met": goal_met,
+            }
+        )
+    period_average = round(period_total / allowed_days) if allowed_days else 0
+    return {
+        "days": allowed_days,
+        "step_goal": step_goal,
+        "current_streak": current_streak,
+        "longest_streak": longest_streak,
+        "total_steps": total_steps,
+        "period_average": period_average,
+        "goal_days_in_period": goal_days_in_period,
+        "history": history,
     }
 
 

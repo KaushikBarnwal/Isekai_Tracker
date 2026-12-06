@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient, ApiError } from '../api/client';
+import { StepAnalyticsPanel } from '../components/StepAnalyticsPanel';
 import { usePageMeta } from '../hooks/usePageMeta';
 import type { DashboardData, InventoryItem } from '../types/api';
 
@@ -47,6 +48,7 @@ export function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
   const [banner, setBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   useEffect(() => {
     let active = true;
@@ -86,6 +88,7 @@ export function DashboardPage() {
       setBanner({ type: 'success', text: res.message });
       const refreshed = await apiClient.getDashboard();
       setData(refreshed);
+      setAnalyticsRefreshKey((k) => k + 1);
     } catch (err) {
       setBanner({
         type: 'error',
@@ -102,6 +105,7 @@ export function DashboardPage() {
       setBanner({ type: 'success', text: res.message });
       const refreshed = await apiClient.getDashboard();
       setData(refreshed);
+      setAnalyticsRefreshKey((k) => k + 1);
     } catch (err) {
       setBanner({
         type: 'error',
@@ -164,15 +168,26 @@ export function DashboardPage() {
                 <h1 className="font-rpg text-xl md:text-2xl font-bold rpg-heading tracking-wide">
                   {player.username}
                 </h1>
-                <span
-                  className="inline-block px-2.5 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-widest mt-1 rpg-accent-text"
-                  style={{
-                    background: 'var(--rpg-accent-dim)',
-                    border: '1px solid var(--rpg-accent)',
-                  }}
-                >
-                  {player.character_class}
-                </span>
+                <div className="flex flex-wrap items-center gap-2 mt-1">
+                  <span
+                    className="inline-block px-2.5 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-widest rpg-accent-text"
+                    style={{
+                      background: 'var(--rpg-accent-dim)',
+                      border: '1px solid var(--rpg-accent)',
+                    }}
+                  >
+                    {player.character_class}
+                  </span>
+                  <span
+                    className={`inline-block px-2.5 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-widest border ${
+                      player.current_streak > 0
+                        ? 'text-amber-300 border-amber-500/40 bg-amber-500/10'
+                        : 'rpg-muted border-slate-700'
+                    }`}
+                  >
+                    🔥 {player.current_streak > 0 ? `${player.current_streak}-Day Streak` : '0-Day Streak'}
+                  </span>
+                </div>
               </div>
             </div>
             {/* CENTER: Location */}
@@ -351,6 +366,8 @@ export function DashboardPage() {
           </div>
         </div>
       </div>
+      {/* STREAKS & STEP CHART */}
+      <StepAnalyticsPanel refreshTrigger={analyticsRefreshKey} />
       {/* ACTION BAR */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
         <button

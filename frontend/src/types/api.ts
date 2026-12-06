@@ -37,6 +37,25 @@ export interface PlayerStats {
   current_location: string;
   world_region: string;
   google_fit_connected: boolean;
+  current_streak: number;
+}
+
+export interface DailyStepPoint {
+  date: string;
+  label: string;
+  steps: number;
+  goal_met: boolean;
+}
+
+export interface StepAnalyticsData {
+  days: number;
+  step_goal: number;
+  current_streak: number;
+  longest_streak: number;
+  total_steps: number;
+  period_average: number;
+  goal_days_in_period: number;
+  history: DailyStepPoint[];
 }
 
 export interface DashboardData {
