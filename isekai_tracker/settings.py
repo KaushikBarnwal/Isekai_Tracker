@@ -53,6 +53,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 ALLOWED_HOSTS = [
     'web-production-a1e4b.up.railway.app',
     'isekai-tracker.up.railway.app',
+    'isekai-tracker.riteshkr.xyz',
     'localhost',
     '127.0.0.1'
 ]
@@ -65,7 +66,10 @@ if csrf_origins:
 else:
     # Default fallback so the site works on the original Railway URL
     # CSRF_TRUSTED_ORIGINS = ['https://web-production-a1e4b.up.railway.app']
-    CSRF_TRUSTED_ORIGINS = ['https://isekai-tracker.up.railway.app']
+    CSRF_TRUSTED_ORIGINS = [
+        'https://isekai-tracker.up.railway.app',
+        'https://isekai-tracker.riteshkr.xyz'
+    ]
 
 
 # This tells Django to trust the 'https' header sent by Railway
