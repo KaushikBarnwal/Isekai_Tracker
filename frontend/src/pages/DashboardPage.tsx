@@ -182,8 +182,13 @@ export function DashboardPage() {
                     className={`inline-block px-2.5 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-widest border ${
                       player.current_streak > 0
                         ? 'text-amber-300 border-amber-500/40 bg-amber-500/10'
-                        : 'rpg-muted border-slate-700'
+                        : 'rpg-muted'
                     }`}
+                    style={
+                      player.current_streak > 0
+                        ? undefined
+                        : { borderColor: 'var(--rpg-border)' }
+                    }
                   >
                     🔥 {player.current_streak > 0 ? `${player.current_streak}-Day Streak` : '0-Day Streak'}
                   </span>

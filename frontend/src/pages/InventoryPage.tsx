@@ -5,6 +5,14 @@ import { usePageMeta } from '../hooks/usePageMeta';
 import type { InventoryItem } from '../types/api';
 
 const FILTERS = ['ALL', 'WEAPON', 'ARMOR', 'ARTIFACT', 'ACCESSORY', 'CONSUMABLE'] as const;
+type SortMode = 'equipped' | 'rarity' | 'newest' | 'name';
+
+const RARITY_RANK: Record<string, number> = {
+  Legendary: 4,
+  Epic: 3,
+  Rare: 2,
+  Common: 1,
+};
 
 function typeMeta(itemType: string) {
   switch (itemType) {
@@ -21,31 +29,27 @@ function typeMeta(itemType: string) {
   }
 }
 
-function rarityStyle(rarity: string) {
+function rarityMeta(rarity: string) {
   switch (rarity) {
     case 'Legendary':
       return {
-        ring: 'ring-2 ring-amber-400/40',
-        badge: 'text-amber-400 bg-amber-900/30',
-        border: 'rgba(245,158,11,0.4)',
+        ring: 'ring-2 ring-amber-500/50',
+        badgeClass: 'rpg-rarity-legendary',
       };
     case 'Epic':
       return {
-        ring: 'ring-2 ring-purple-400/40',
-        badge: 'text-purple-400 bg-purple-900/30',
-        border: 'rgba(168,85,247,0.4)',
+        ring: 'ring-2 ring-purple-500/45',
+        badgeClass: 'rpg-rarity-epic',
       };
     case 'Rare':
       return {
-        ring: 'ring-2 ring-blue-400/40',
-        badge: 'text-blue-400 bg-blue-900/30',
-        border: 'rgba(59,130,246,0.4)',
+        ring: 'ring-2 ring-blue-500/45',
+        badgeClass: 'rpg-rarity-rare',
       };
     default:
       return {
-        ring: 'ring-2 ring-slate-400/40',
-        badge: 'text-slate-400 bg-slate-800/50',
-        border: '#475569',
+        ring: 'ring-2 ring-slate-500/40',
+        badgeClass: 'rpg-rarity-common',
       };
   }
 }
@@ -57,10 +61,13 @@ export function InventoryPage() {
   );
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('ALL');
+  const [sortBy, setSortBy] = useState<SortMode>('equipped');
+  const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
   useEffect(() => {
     let active = true;
     apiClient
@@ -78,10 +85,42 @@ export function InventoryPage() {
       active = false;
     };
   }, []);
+
+  const equippedCount = useMemo(
+    () => items.filter((entry) => entry.is_equipped).length,
+    [items]
+  );
+
   const filteredItems = useMemo(() => {
-    if (filter === 'ALL') return items;
-    return items.filter((entry) => entry.item.item_type === filter);
-  }, [items, filter]);
+    const q = searchTerm.trim().toLowerCase();
+    const list = items.filter((entry) => {
+      if (filter !== 'ALL' && entry.item.item_type !== filter) return false;
+      if (!q) return true;
+      return (
+        entry.item.name.toLowerCase().includes(q) ||
+        entry.item.description.toLowerCase().includes(q) ||
+        entry.item.rarity.toLowerCase().includes(q)
+      );
+    });
+
+    if (sortBy === 'newest') return list;
+
+    return [...list].sort((a, b) => {
+      if (sortBy === 'equipped') {
+        if (a.is_equipped !== b.is_equipped) return a.is_equipped ? -1 : 1;
+        const rDiff = (RARITY_RANK[b.item.rarity] || 0) - (RARITY_RANK[a.item.rarity] || 0);
+        if (rDiff !== 0) return rDiff;
+        return a.item.name.localeCompare(b.item.name);
+      }
+      if (sortBy === 'rarity') {
+        const rDiff = (RARITY_RANK[b.item.rarity] || 0) - (RARITY_RANK[a.item.rarity] || 0);
+        if (rDiff !== 0) return rDiff;
+        return a.item.name.localeCompare(b.item.name);
+      }
+      return a.item.name.localeCompare(b.item.name);
+    });
+  }, [items, filter, searchTerm, sortBy]);
+
   async function handleToggleEquip(target: InventoryItem) {
     setBusyId(target.id);
     setError(null);
@@ -150,10 +189,15 @@ export function InventoryPage() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="rpg-panel px-4 py-2">
-            <span className="rpg-muted text-sm" style={{ fontFamily: 'var(--font-mono)' }}>
-              Capacity: <span className="text-emerald-400 font-bold">{items.length}</span> Items
+
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="rpg-panel px-4 py-2 flex items-center gap-3">
+            <span className="rpg-muted text-xs sm:text-sm" style={{ fontFamily: 'var(--font-mono)' }}>
+              Equipped: <span className="rpg-accent-text font-bold">{equippedCount}</span>
+            </span>
+            <span className="rpg-muted">·</span>
+            <span className="rpg-muted text-xs sm:text-sm" style={{ fontFamily: 'var(--font-mono)' }}>
+              Items: <span className="text-emerald-400 font-bold">{items.length}</span>
             </span>
           </div>
           <Link
@@ -164,38 +208,75 @@ export function InventoryPage() {
           </Link>
         </div>
       </div>
-      {/* FILTER TABS */}
-      <div className="flex flex-wrap gap-1.5 mb-6">
-        {FILTERS.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => setFilter(tab)}
-            className={`rpg-btn px-3 py-1.5 text-[11px] cursor-pointer ${
-              filter === tab
-                ? 'rpg-accent-text border'
-                : 'rpg-panel rpg-muted hover:brightness-110'
-            }`}
-            style={
-              filter === tab
-                ? { background: 'var(--rpg-accent-dim)', borderColor: 'var(--rpg-accent)' }
-                : undefined
-            }
-          >
-            {tab}
-          </button>
-        ))}
+
+      {/* FILTER, SEARCH & SORT BAR */}
+      <div className="rpg-panel p-4 mb-6 space-y-3">
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <label htmlFor="armory-search" className="sr-only">
+            Search armory items
+          </label>
+          <input
+            id="armory-search"
+            type="search"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search by item name, rarity, or bonus..."
+            className="rpg-input flex-1 px-3.5 py-2 text-sm"
+          />
+
+          <div className="flex items-center gap-2">
+            <label htmlFor="armory-sort" className="text-[11px] font-rpg font-bold uppercase tracking-wider rpg-muted">
+              Sort
+            </label>
+            <select
+              id="armory-sort"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortMode)}
+              className="rpg-input px-3 py-2 text-xs font-semibold"
+            >
+              <option value="equipped">Equipped First</option>
+              <option value="rarity">Rarity (High → Low)</option>
+              <option value="name">Name (A → Z)</option>
+              <option value="newest">Newest Acquired</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {FILTERS.map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setFilter(tab)}
+              className={`rpg-btn px-3 py-1.5 text-[11px] cursor-pointer ${
+                filter === tab
+                  ? 'rpg-accent-text border'
+                  : 'rpg-panel rpg-muted hover:brightness-110'
+              }`}
+              style={
+                filter === tab
+                  ? { background: 'var(--rpg-accent-dim)', borderColor: 'var(--rpg-accent)' }
+                  : undefined
+              }
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
       </div>
+
       {statusMessage && (
         <div role="status" className="rpg-panel p-4 mb-6 border-emerald-600 text-sm text-emerald-400">
           ✨ {statusMessage}
         </div>
       )}
+
       {error && (
         <div role="alert" className="rpg-panel p-4 mb-6 border-rose-600 text-sm text-rose-400">
           ⚠️ {error}
         </div>
       )}
+
       {loading ? (
         <div className="rpg-panel p-12 text-center rpg-muted font-rpg uppercase tracking-widest text-xs">
           Opening your pack...
@@ -205,25 +286,40 @@ export function InventoryPage() {
           <div className="rpg-panel p-10 max-w-xl mx-auto">
             <span className="text-6xl mb-5 block opacity-40 grayscale">🎒</span>
             <h3 className="font-rpg text-xl font-bold rpg-heading mb-3 tracking-wide">
-              Your Inventory is Empty
+              {items.length === 0 ? 'Your Inventory is Empty' : 'No Matching Items'}
             </h3>
             <p className="rpg-muted text-sm max-w-sm mx-auto leading-relaxed mb-6">
-              Walk to earn EXP. Every 5,000 steps grants a chance to find powerful artifacts, gear,
-              and consumables.
+              {items.length === 0
+                ? 'Walk to earn EXP. Every 5,000 steps grants a chance to find powerful artifacts, gear, and consumables.'
+                : 'Try clearing your search or switching category tabs.'}
             </p>
-            <Link
-              to="/dashboard"
-              className="rpg-btn inline-flex items-center gap-2 text-emerald-400 border border-emerald-500/30 hover:border-emerald-500/50 px-5 py-2.5 text-sm tracking-widest"
-            >
-              ⚔️ Return to Stronghold
-            </Link>
+            {items.length === 0 ? (
+              <Link
+                to="/dashboard"
+                className="rpg-btn inline-flex items-center gap-2 text-emerald-400 border border-emerald-500/40 px-5 py-2.5 text-sm tracking-widest"
+              >
+                ⚔️ Return to Stronghold
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setFilter('ALL');
+                  setSearchTerm('');
+                }}
+                className="rpg-btn inline-flex items-center gap-2 rpg-accent-text border px-5 py-2.5 text-sm tracking-widest cursor-pointer"
+                style={{ borderColor: 'var(--rpg-accent)' }}
+              >
+                Reset Filters
+              </button>
+            )}
           </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {filteredItems.map((entry) => {
             const meta = typeMeta(entry.item.item_type);
-            const rarity = rarityStyle(entry.item.rarity);
+            const rarity = rarityMeta(entry.item.rarity);
             const isConsumable = entry.item.item_type === 'CONSUMABLE';
 
             return (
@@ -233,16 +329,9 @@ export function InventoryPage() {
                   entry.is_equipped ? rarity.ring : ''
                 }`}
               >
-                {entry.is_equipped && !isConsumable && (
-                  <div className="absolute top-2 right-2 z-20">
-                    <div className="bg-emerald-600 text-white text-[8px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-sm flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 bg-white rounded-full animate-pulse" />
-                      Equipped
-                    </div>
-                  </div>
-                )}
-                <div className="flex justify-between items-start mb-3">
-                  <div className="flex items-center gap-1.5">
+                {/* CARD HEADER: Type + Quantity (Left), Equipped + Rarity (Right, non-overlapping) */}
+                <div className="flex flex-wrap justify-between items-start gap-2 mb-3">
+                  <div className="flex items-center gap-1.5 min-w-0">
                     <span className={`text-[10px] font-bold tracking-widest uppercase ${meta.colorClass}`}>
                       {meta.emoji} {meta.label}
                     </span>
@@ -250,34 +339,43 @@ export function InventoryPage() {
                       <span
                         className="rpg-tag text-indigo-300"
                         style={{
-                          borderColor: 'rgba(99,102,241,0.3)',
-                          background: 'rgba(99,102,241,0.1)',
+                          borderColor: 'rgba(99,102,241,0.35)',
+                          background: 'rgba(99,102,241,0.12)',
                         }}
                       >
                         x{entry.quantity}
                       </span>
                     )}
                   </div>
-                  <span
-                    className={`rpg-tag ${rarity.badge}`}
-                    style={{ borderColor: rarity.border }}
-                  >
-                    {entry.item.rarity}
-                  </span>
+
+                  <div className="flex flex-wrap items-center justify-end gap-1">
+                    {entry.is_equipped && !isConsumable && (
+                      <span className="bg-emerald-600 text-white text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-sm inline-flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 bg-white rounded-full animate-pulse" />
+                        Equipped
+                      </span>
+                    )}
+                    <span className={`rpg-tag ${rarity.badgeClass}`}>
+                      {entry.item.rarity}
+                    </span>
+                  </div>
                 </div>
+
                 <h3 className="font-rpg text-sm font-bold rpg-heading mb-1 leading-tight group-hover:rpg-accent-text transition-colors">
                   {entry.item.name}
                 </h3>
+
                 <p className="text-xs rpg-muted italic mb-3 flex-grow leading-relaxed">
                   {entry.item.description}
                 </p>
-                <div className="flex flex-wrap gap-1 mb-3">
+
+                <div className="flex flex-wrap gap-1.5 mb-3">
                   {entry.item.hp_bonus > 0 && (
                     <div
                       className="rpg-tag text-rose-400"
                       style={{
-                        borderColor: 'rgba(220,38,38,0.3)',
-                        background: 'rgba(220,38,38,0.1)',
+                        borderColor: 'rgba(220,38,38,0.35)',
+                        background: 'rgba(220,38,38,0.12)',
                       }}
                     >
                       <span>❤️</span>
@@ -288,8 +386,8 @@ export function InventoryPage() {
                     <div
                       className="rpg-tag text-blue-400"
                       style={{
-                        borderColor: 'rgba(59,130,246,0.3)',
-                        background: 'rgba(59,130,246,0.1)',
+                        borderColor: 'rgba(59,130,246,0.35)',
+                        background: 'rgba(59,130,246,0.12)',
                       }}
                     >
                       <span>✨</span>
@@ -302,8 +400,8 @@ export function InventoryPage() {
                     <div
                       className="rpg-tag text-amber-400"
                       style={{
-                        borderColor: 'rgba(212,160,23,0.3)',
-                        background: 'rgba(212,160,23,0.1)',
+                        borderColor: 'rgba(212,160,23,0.4)',
+                        background: 'rgba(212,160,23,0.14)',
                       }}
                     >
                       <span>🌟</span>
@@ -313,13 +411,14 @@ export function InventoryPage() {
                     </div>
                   )}
                 </div>
+
                 <div className="mt-auto pt-2" style={{ borderTop: '1px solid var(--rpg-border)' }}>
                   {isConsumable ? (
                     <button
                       type="button"
                       onClick={() => handleUseConsumable(entry)}
                       disabled={busyId === entry.id}
-                      className="rpg-btn w-full py-2 text-xs tracking-widest cursor-pointer disabled:opacity-50 text-amber-300 border border-amber-500/40 hover:border-amber-400 hover:bg-amber-500/15"
+                      className="rpg-btn w-full py-2 text-xs tracking-widest cursor-pointer disabled:opacity-50 text-amber-400 border border-amber-500/45 bg-amber-500/10 hover:bg-amber-500/20"
                     >
                       {busyId === entry.id ? 'Using...' : '🧪 Consume'}
                     </button>
@@ -330,8 +429,8 @@ export function InventoryPage() {
                       disabled={busyId === entry.id}
                       className={`rpg-btn w-full py-2 text-xs tracking-widest cursor-pointer disabled:opacity-50 ${
                         entry.is_equipped
-                          ? 'text-red-400 border border-red-500/30 hover:border-red-500/50 hover:bg-red-500/10'
-                          : 'text-emerald-400 border border-emerald-500/30 hover:border-emerald-500/50 hover:bg-emerald-500/10'
+                          ? 'text-red-400 border border-red-500/40 bg-red-500/10 hover:bg-red-500/20'
+                          : 'text-emerald-400 border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20'
                       }`}
                     >
                       {busyId === entry.id

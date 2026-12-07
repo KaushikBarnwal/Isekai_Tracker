@@ -36,24 +36,24 @@
   --rpg-input-bg: rgba(15, 15, 22, 0.8);
 }
 
-/* ─── LIGHT THEME ─── */
+/* ─── LIGHT THEME (Illuminated Parchment) ─── */
 [data-theme="light"] {
-  --rpg-bg: #f5e6c8;
-  --rpg-bg-translucent: rgba(245, 230, 200, 0.92);
-  --rpg-surface: #efe0c4;
-  --rpg-surface-elevated: #faf3e4;
-  --rpg-border: #c4a870;
-  --rpg-border-accent: #a08040;
-  --rpg-text: #3d2e1a;
-  --rpg-text-muted: #5c492c;
-  --rpg-text-heading: #2c1810;
-  --rpg-accent: #7a580c;
-  --rpg-accent-dim: rgba(122, 88, 12, 0.12);
-  --rpg-glow: rgba(122, 88, 12, 0.06);
-  --rpg-nav-bg: #e8d5a8;
-  --rpg-nav-border: #c4a870;
-  --rpg-card-shadow: 0 4px 20px rgba(92, 58, 30, 0.12);
-  --rpg-input-bg: rgba(250, 243, 228, 0.9);
+  --rpg-bg: #f2e5cb;
+  --rpg-bg-translucent: rgba(242, 229, 203, 0.94);
+  --rpg-surface: #fbf5e8;
+  --rpg-surface-elevated: #fffaf0;
+  --rpg-border: #cdb487;
+  --rpg-border-accent: #9c7432;
+  --rpg-text: #2b1c10;
+  --rpg-text-muted: #5e472a;
+  --rpg-text-heading: #1f1209;
+  --rpg-accent: #8a5607;
+  --rpg-accent-dim: rgba(138, 86, 7, 0.12);
+  --rpg-glow: rgba(138, 86, 7, 0.08);
+  --rpg-nav-bg: #ead9b7;
+  --rpg-nav-border: #cdb487;
+  --rpg-card-shadow: 0 4px 16px rgba(82, 52, 24, 0.1);
+  --rpg-input-bg: #fffbf2;
 }
 
 /* ─── BASE STYLES ─── */
@@ -144,6 +144,11 @@ body {
 
 [data-theme="dark"] .stat-bar-track {
   background: #0a0a12;
+}
+
+[data-theme="light"] .stat-bar-track {
+  background: #e3d2ae;
+  border-color: #bfa16c;
 }
 
 .stat-bar-fill {
@@ -269,4 +274,90 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--rpg-accent);
+}
+
+/* ─── RARITY BADGES (Theme-Aware) ─── */
+.rpg-rarity-common {
+  color: #cbd5e1;
+  background: rgba(51, 65, 85, 0.5);
+  border-color: #475569;
+}
+.rpg-rarity-rare {
+  color: #60a5fa;
+  background: rgba(30, 58, 138, 0.35);
+  border-color: rgba(59, 130, 246, 0.45);
+}
+.rpg-rarity-epic {
+  color: #c084fc;
+  background: rgba(88, 28, 135, 0.35);
+  border-color: rgba(168, 85, 247, 0.45);
+}
+.rpg-rarity-legendary {
+  color: #fbbf24;
+  background: rgba(120, 53, 15, 0.35);
+  border-color: rgba(245, 158, 11, 0.5);
+}
+
+[data-theme="light"] .rpg-rarity-common {
+  color: #334155;
+  background: rgba(100, 116, 139, 0.14);
+  border-color: rgba(71, 85, 105, 0.35);
+}
+[data-theme="light"] .rpg-rarity-rare {
+  color: #1d4ed8;
+  background: rgba(37, 99, 235, 0.12);
+  border-color: rgba(29, 78, 216, 0.4);
+}
+[data-theme="light"] .rpg-rarity-epic {
+  color: #6d28d9;
+  background: rgba(124, 58, 237, 0.12);
+  border-color: rgba(109, 40, 217, 0.4);
+}
+[data-theme="light"] .rpg-rarity-legendary {
+  color: #92400e;
+  background: rgba(217, 119, 6, 0.16);
+  border-color: rgba(180, 83, 9, 0.45);
+}
+
+/* ─── LIGHT THEME HIGH-CONTRAST INK REMAPS ─── */
+[data-theme="light"] .text-emerald-400,
+[data-theme="light"] .text-emerald-300 {
+  color: #047857;
+}
+[data-theme="light"] .text-amber-400,
+[data-theme="light"] .text-amber-300 {
+  color: #92400e;
+}
+[data-theme="light"] .text-rose-400,
+[data-theme="light"] .text-rose-300,
+[data-theme="light"] .text-red-400 {
+  color: #b91c1c;
+}
+[data-theme="light"] .text-blue-400,
+[data-theme="light"] .text-blue-300,
+[data-theme="light"] .text-sky-400,
+[data-theme="light"] .text-sky-300 {
+  color: #1d4ed8;
+}
+[data-theme="light"] .text-purple-400,
+[data-theme="light"] .text-purple-300 {
+  color: #6d28d9;
+}
+[data-theme="light"] .text-indigo-400,
+[data-theme="light"] .text-indigo-300 {
+  color: #4338ca;
+}
+[data-theme="light"] .text-slate-400 {
+  color: #475569;
+}
+[data-theme="light"] .rpg-panel .bg-black\/30,
+[data-theme="light"] .rpg-panel .bg-black\/10 {
+  background-color: rgba(138, 86, 7, 0.08);
+}
+[data-theme="light"] .bg-slate-700\/30 {
+  background-color: rgba(138, 86, 7, 0.15);
+}
+[data-theme="light"] .stat-bar-track span {
+  color: #1f1209;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
 }
