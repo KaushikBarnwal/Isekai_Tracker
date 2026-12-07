@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 import os
+import sys
 from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
@@ -22,9 +23,13 @@ load_dotenv()
 DEBUG = os.getenv('DEBUG', 'False') == 'True'
 
 # SECURITY WARNING: keep the secret key used in production secret!
+_is_collectstatic = len(sys.argv) > 1 and sys.argv[1] == 'collectstatic'
 SECRET_KEY = os.getenv('SECRET_KEY', '').strip()
 if not SECRET_KEY:
-    raise ImproperlyConfigured('SECRET_KEY environment variable must be set.')
+    if _is_collectstatic:
+        SECRET_KEY = 'build-time-collectstatic-placeholder'
+    else:
+        raise ImproperlyConfigured('SECRET_KEY environment variable must be set.')
 
 # Allow OAuth2 to run over HTTP only during local development
 if DEBUG:
@@ -178,9 +183,8 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
 STATIC_URL = '/static/'
-STATICFILES_DIRS = [
-    BASE_DIR / 'frontend' / 'dist',
-]
+_frontend_dist = BASE_DIR / 'frontend' / 'dist'
+STATICFILES_DIRS = [_frontend_dist] if _frontend_dist.exists() else []
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STORAGES = {
     "default": {
