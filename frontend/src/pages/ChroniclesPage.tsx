@@ -1,6 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient, ApiError } from '../api/client';
+import { useToast } from '../components/ToastContext';
 import { usePageMeta } from '../hooks/usePageMeta';
 import type { ChroniclesPageData } from '../types/api';
 
@@ -20,6 +21,7 @@ export function ChroniclesPage() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const { showToast } = useToast();
   useEffect(() => {
     let active = true;
     apiClient
@@ -91,8 +93,11 @@ export function ChroniclesPage() {
           : prev
       );
       setStatusMessage(res.message);
+      showToast(res.message, 'success');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to regenerate scene.');
+      const msg = err instanceof ApiError ? err.message : 'Failed to regenerate scene.';
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setRegenStoryId(null);
     }

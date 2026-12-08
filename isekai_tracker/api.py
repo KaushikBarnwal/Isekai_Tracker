@@ -4,6 +4,7 @@ import os
 from typing import Optional
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.db.models import Count, Q
 from django.middleware.csrf import get_token
@@ -292,9 +293,12 @@ def auth_me(request):
 
 @api.post("/auth/login", auth=None, response=AuthStatusSchema, tags=["Auth"])
 def auth_login(request, payload: LoginInSchema):
-    """Authenticate a user via Django session."""
+    """Authenticate a user via Django session (case-insensitive username lookup)."""
     _enforce_rate_limit(request, "login", limit=12, window_seconds=300)
-    user = authenticate(request, username=payload.username, password=payload.password)
+    clean_username = payload.username.strip()
+    matched_user = User.objects.filter(username__iexact=clean_username).first()
+    lookup_username = matched_user.username if matched_user else clean_username
+    user = authenticate(request, username=lookup_username, password=payload.password)
     if user is None:
         raise HttpError(401, "Invalid username or password.")
     login(request, user)

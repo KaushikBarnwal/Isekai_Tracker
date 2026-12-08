@@ -77,8 +77,34 @@ def _clean_visual_dna(visual_description: str, is_combat: bool) -> str:
         text = re.sub(r"\b(void|storm|abyss|lightning|darkness)\b", "traveler", text, flags=re.IGNORECASE)
     return text[:180]
 
-def generate_scene_image(prompt_text: str, seed: int, max_attempts: int = 3) -> str:
-    """Call Pollinations with retries and exponential backoff, then upload to Cloudinary."""
+def _upload_image_bytes(image_bytes: bytes) -> str:
+    """Upload generated image bytes to Cloudinary and return secure_url."""
+    upload_result = cloudinary.uploader.upload(
+        image_bytes,
+        folder="isekai_tracker/stories",
+        resource_type="image",
+    )
+    return upload_result.get("secure_url", "")
+
+def generate_scene_image(prompt_text: str, seed: int, max_attempts: int = 2) -> str:
+    """Generate scene image via HuggingFace Inference API (if configured) or Pollinations, then upload to Cloudinary."""
+    hf_key = getattr(settings, "HUGGINGFACE_API_KEY", "")
+    if hf_key:
+        try:
+            hf_url = "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell"
+            hf_res = requests.post(
+                hf_url,
+                headers={"Authorization": f"Bearer {hf_key}"},
+                json={"inputs": prompt_text},
+                timeout=25,
+            )
+            if hf_res.status_code == 200 and len(hf_res.content) > 1000:
+                secure_url = _upload_image_bytes(hf_res.content)
+                if secure_url:
+                    return secure_url
+            print(f"--- WARNING: HuggingFace image returned status {hf_res.status_code} ---")
+        except Exception as e:
+            print(f"--- WARNING: HuggingFace image failed: {e} ---")
     encoded_prompt = urllib.parse.quote(prompt_text)
     img_url = (
         f"https://image.pollinations.ai/prompt/{encoded_prompt}"
@@ -87,22 +113,16 @@ def generate_scene_image(prompt_text: str, seed: int, max_attempts: int = 3) -> 
     headers = {"User-Agent": "Mozilla/5.0"}
     for attempt in range(1, max_attempts + 1):
         try:
-            response = requests.get(img_url, headers=headers, timeout=35)
+            response = requests.get(img_url, headers=headers, timeout=18)
             if response.status_code == 200 and len(response.content) > 1000:
-                upload_result = cloudinary.uploader.upload(
-                    response.content,
-                    folder="isekai_tracker/stories",
-                    resource_type="image",
-                )
-                secure_url = upload_result.get("secure_url", "")
+                secure_url = _upload_image_bytes(response.content)
                 if secure_url:
                     return secure_url
             print(f"--- WARNING: Pollinations attempt {attempt} returned status {response.status_code} ---")
         except Exception as e:
             print(f"--- WARNING: Image attempt {attempt} failed: {e} ---")
-
         if attempt < max_attempts:
-            time.sleep(2 ** attempt)
+            time.sleep(2)
     return ""
 
 def _build_fallback_scene_prompt(

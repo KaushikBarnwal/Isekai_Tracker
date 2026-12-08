@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { apiClient } from './api/client';
 import { Layout } from './components/Layout';
+import { ToastProvider } from './components/ToastContext';
 import { ChroniclesPage } from './pages/ChroniclesPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { HomePage } from './pages/HomePage';
@@ -43,7 +44,8 @@ export function App() {
   }
 
   return (
-    <BrowserRouter>
+    <ToastProvider>
+      <BrowserRouter>
       <Routes>
         <Route element={<Layout username={username} onLogout={handleLogout} />}>
           <Route
@@ -95,6 +97,7 @@ export function App() {
         </Route>
       </Routes>
     </BrowserRouter>
+    </ToastProvider>
   );
 }
 

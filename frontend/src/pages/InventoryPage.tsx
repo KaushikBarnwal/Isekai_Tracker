@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient, ApiError } from '../api/client';
+import { useToast } from '../components/ToastContext';
 import { usePageMeta } from '../hooks/usePageMeta';
 import type { InventoryItem } from '../types/api';
 
@@ -67,6 +68,7 @@ export function InventoryPage() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { showToast } = useToast();
 
   useEffect(() => {
     let active = true;
@@ -138,13 +140,15 @@ export function InventoryPage() {
           return entry;
         })
       );
-      setStatusMessage(
-        res.is_equipped
-          ? `Equipped ${target.item.name}! (HP: ${res.hp}, MP: ${res.mana})`
-          : `Unequipped ${target.item.name}.`
-      );
+      const msg = res.is_equipped
+        ? `Equipped ${target.item.name}! (HP: ${res.hp}, MP: ${res.mana})`
+        : `Unequipped ${target.item.name}.`;
+      setStatusMessage(msg);
+      showToast(msg, 'success');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not update equipment.');
+      const msg = err instanceof ApiError ? err.message : 'Could not update equipment.';
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setBusyId(null);
     }
@@ -164,8 +168,11 @@ export function InventoryPage() {
             )
       );
       setStatusMessage(res.message);
+      showToast(res.message, 'success');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not use consumable.');
+      const msg = err instanceof ApiError ? err.message : 'Could not use consumable.';
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setBusyId(null);
     }

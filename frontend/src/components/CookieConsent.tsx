@@ -18,35 +18,34 @@ export function CookieConsent() {
   return (
     <aside
       aria-label="Cookie consent"
-      className="fixed bottom-4 left-4 right-4 z-50 max-w-3xl mx-auto rpg-panel p-4 md:p-5 border-2"
+      className="fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-sm z-40 rpg-panel p-4 border-2 shadow-2xl"
       style={{ borderColor: 'var(--rpg-accent)' }}
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="space-y-3">
         <div className="text-xs leading-relaxed rpg-muted">
           <p className="font-rpg font-bold rpg-heading text-sm mb-1">
             🍪 Guild Provisions &amp; Cookies
           </p>
           <p>
-            We use essential session cookies to keep you signed in and protect forms. Optional
-            analytics cookies help us improve the realm. Read our{' '}
+            Essential cookies keep you signed in and protect forms. Optional analytics cookies help
+            us improve the realm.{' '}
             <Link to="/privacy" className="rpg-accent-text underline font-semibold">
               Privacy Policy
             </Link>
-            .
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={() => handleConsent('essential')}
-            className="rpg-btn rpg-panel px-3.5 py-2 text-[11px] rpg-muted hover:brightness-125 cursor-pointer"
+            className="rpg-btn rpg-panel px-3 py-1.5 text-[11px] rpg-muted hover:brightness-125 cursor-pointer"
           >
             Essential Only
           </button>
           <button
             type="button"
             onClick={() => handleConsent('accepted')}
-            className="rpg-btn px-4 py-2 text-[11px] bg-gradient-to-br from-indigo-700 to-indigo-900 border border-indigo-400/50 text-white cursor-pointer"
+            className="rpg-btn px-3.5 py-1.5 text-[11px] bg-gradient-to-br from-indigo-700 to-indigo-900 border border-indigo-400/50 text-white cursor-pointer"
           >
             Accept All
           </button>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient, ApiError } from '../api/client';
 import { StepAnalyticsPanel } from '../components/StepAnalyticsPanel';
+import { useToast } from '../components/ToastContext';
 import { usePageMeta } from '../hooks/usePageMeta';
 import type { DashboardData, InventoryItem } from '../types/api';
 
@@ -50,6 +51,7 @@ export function DashboardPage() {
   const [syncing, setSyncing] = useState(false);
   const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
   const [banner, setBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const { showToast } = useToast();
   useEffect(() => {
     let active = true;
     apiClient
@@ -86,14 +88,14 @@ export function DashboardPage() {
         return;
       }
       setBanner({ type: 'success', text: res.message });
+      showToast(res.message, 'success');
       const refreshed = await apiClient.getDashboard();
       setData(refreshed);
       setAnalyticsRefreshKey((k) => k + 1);
     } catch (err) {
-      setBanner({
-        type: 'error',
-        text: err instanceof ApiError ? err.message : 'Failed to sync Google Fit.',
-      });
+      const msg = err instanceof ApiError ? err.message : 'Failed to sync Google Fit.';
+      setBanner({ type: 'error', text: msg });
+      showToast(msg, 'error');
     } finally {
       setSyncing(false);
     }
@@ -103,14 +105,14 @@ export function DashboardPage() {
     try {
       const res = await apiClient.unsyncFit();
       setBanner({ type: 'success', text: res.message });
+      showToast(res.message, 'success');
       const refreshed = await apiClient.getDashboard();
       setData(refreshed);
       setAnalyticsRefreshKey((k) => k + 1);
     } catch (err) {
-      setBanner({
-        type: 'error',
-        text: err instanceof ApiError ? err.message : 'Failed to disconnect Google Fit.',
-      });
+      const msg = err instanceof ApiError ? err.message : 'Failed to disconnect Google Fit.';
+      setBanner({ type: 'error', text: msg });
+      showToast(msg, 'error');
     }
   }
   if (loading) {
@@ -165,8 +167,8 @@ export function DashboardPage() {
                 </div>
               </div>
               <div>
-                <h1 className="font-rpg text-xl md:text-2xl font-bold rpg-heading tracking-wide">
-                  {player.username}
+                <h1 className="text-xl md:text-2xl font-bold rpg-heading tracking-wide">
+                  @{player.username}
                 </h1>
                 <div className="flex flex-wrap items-center gap-2 mt-1">
                   <span

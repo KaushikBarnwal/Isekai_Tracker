@@ -142,7 +142,7 @@ export function ProfilePage() {
           <span className="text-[10px] font-rpg font-bold uppercase tracking-widest rpg-muted">
             Username
           </span>
-          <p className="font-rpg font-bold rpg-heading mt-0.5 break-words">{profile.username}</p>
+          <p className="font-bold rpg-heading mt-0.5 break-words">@{profile.username}</p>
         </div>
         <div className="min-w-0">
           <span className="text-[10px] font-rpg font-bold uppercase tracking-widest rpg-muted">
