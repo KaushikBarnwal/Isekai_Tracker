@@ -1,6 +1,6 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { apiClient, ApiError } from '../api/client';
+import { apiClient, ApiError, getCached } from '../api/client';
 import { useToast } from '../components/ToastContext';
 import { usePageMeta } from '../hooks/usePageMeta';
 import type { ProfileData } from '../types/api';
@@ -12,13 +12,14 @@ export function ProfilePage() {
     'Hero Profile & Customization | Isekai Tracker',
     'Customize your hero avatar, character class, daily step goal, and AI chronicle narrative DNA.'
   );
-  const [profile, setProfile] = useState<ProfileData | null>(null);
-  const [characterClass, setCharacterClass] = useState('Novice');
-  const [avatarEmoji, setAvatarEmoji] = useState('🧙‍♂️');
-  const [dailyStepGoal, setDailyStepGoal] = useState<string>('10000');
-  const [visualDescription, setVisualDescription] = useState('');
-  const [aiSeed, setAiSeed] = useState<string>('42');
-  const [loading, setLoading] = useState(true);
+  const cachedProfile = getCached<ProfileData>('/api/profile') ?? null;
+  const [profile, setProfile] = useState<ProfileData | null>(cachedProfile);
+  const [characterClass, setCharacterClass] = useState(cachedProfile?.character_class ?? 'Novice');
+  const [avatarEmoji, setAvatarEmoji] = useState(cachedProfile?.avatar_emoji ?? '🧙‍♂️');
+  const [dailyStepGoal, setDailyStepGoal] = useState<string>(String(cachedProfile?.daily_step_goal ?? 10000));
+  const [visualDescription, setVisualDescription] = useState(cachedProfile?.visual_description ?? '');
+  const [aiSeed, setAiSeed] = useState<string>(String(cachedProfile?.ai_seed ?? 42));
+  const [loading, setLoading] = useState(!cachedProfile);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { showToast } = useToast();

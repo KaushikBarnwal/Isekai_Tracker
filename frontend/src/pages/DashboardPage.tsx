@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { apiClient, ApiError } from '../api/client';
+import { apiClient, ApiError, getCached } from '../api/client';
 import { StepAnalyticsPanel } from '../components/StepAnalyticsPanel';
 import { useToast } from '../components/ToastContext';
 import { usePageMeta } from '../hooks/usePageMeta';
@@ -46,8 +46,8 @@ export function DashboardPage() {
     'Stronghold Dashboard | Isekai Tracker',
     'View your hero level, HP, MP, EXP progression, active gear, and daily Google Fit step quest.'
   );
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<DashboardData | null>(() => getCached<DashboardData>('/api/dashboard') ?? null);
+  const [loading, setLoading] = useState(() => !getCached<DashboardData>('/api/dashboard'));
   const [syncing, setSyncing] = useState(false);
   const [scouting, setScouting] = useState(false);
   const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);

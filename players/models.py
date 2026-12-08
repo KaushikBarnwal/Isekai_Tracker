@@ -54,13 +54,15 @@ class PlayerProfile(models.Model):
 
     @property
     def hp(self):
-        bonus = sum(inv.item.hp_bonus for inv in self.inventory.all() if inv.is_equipped)
+        equipped = self.inventory.filter(is_equipped=True).select_related('item')
+        bonus = sum(inv.item.hp_bonus for inv in equipped)
         buff = self.vitality_buff_hp if self.has_active_vitality_buff else 0
         return self.base_hp + bonus + buff
 
     @property
     def mana(self):
-        bonus = sum(inv.item.mana_bonus for inv in self.inventory.all() if inv.is_equipped)
+        equipped = self.inventory.filter(is_equipped=True).select_related('item')
+        bonus = sum(inv.item.mana_bonus for inv in equipped)
         buff = self.vitality_buff_mana if self.has_active_vitality_buff else 0
         return self.base_mana + bonus + buff
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { apiClient, ApiError } from '../api/client';
+import { apiClient, ApiError, getCached } from '../api/client';
 import { useToast } from '../components/ToastContext';
 import { usePageMeta } from '../hooks/usePageMeta';
 import type { InventoryItem } from '../types/api';
@@ -60,11 +60,11 @@ export function InventoryPage() {
     'The Armory & Inventory | Isekai Tracker',
     'Equip weapons, armor, and artifacts or consume potions and scrolls to empower your hero.'
   );
-  const [items, setItems] = useState<InventoryItem[]>([]);
+  const [items, setItems] = useState<InventoryItem[]>(() => getCached<InventoryItem[]>('/api/inventory') ?? []);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('ALL');
   const [sortBy, setSortBy] = useState<SortMode>('equipped');
   const [searchTerm, setSearchTerm] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !getCached<InventoryItem[]>('/api/inventory'));
   const [busyId, setBusyId] = useState<number | null>(null);
   const { showToast } = useToast();
 

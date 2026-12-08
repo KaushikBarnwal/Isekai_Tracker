@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { apiClient, ApiError } from '../api/client';
+import { apiClient, ApiError, getCached } from '../api/client';
 import type { DailyStepPoint, StepAnalyticsData } from '../types/api';
 
 const RANGES: Array<7 | 14 | 30> = [7, 14, 30];
@@ -10,9 +10,12 @@ interface StepAnalyticsPanelProps {
 
 export function StepAnalyticsPanel({ refreshTrigger = 0 }: StepAnalyticsPanelProps) {
   const [days, setDays] = useState<7 | 14 | 30>(14);
-  const [analytics, setAnalytics] = useState<StepAnalyticsData | null>(null);
-  const [selectedDay, setSelectedDay] = useState<DailyStepPoint | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialAnalytics = getCached<StepAnalyticsData>('/api/analytics?days=14') ?? null;
+  const [analytics, setAnalytics] = useState<StepAnalyticsData | null>(initialAnalytics);
+  const [selectedDay, setSelectedDay] = useState<DailyStepPoint | null>(
+    initialAnalytics ? (initialAnalytics.history[initialAnalytics.history.length - 1] ?? null) : null
+  );
+  const [loading, setLoading] = useState(!initialAnalytics);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
@@ -38,7 +41,14 @@ export function StepAnalyticsPanel({ refreshTrigger = 0 }: StepAnalyticsPanelPro
   }, [days, refreshTrigger]);
   function handleRangeChange(range: 7 | 14 | 30) {
     if (range === days) return;
-    setLoading(true);
+    const cached = getCached<StepAnalyticsData>(`/api/analytics?days=${range}`);
+    if (cached) {
+      setAnalytics(cached);
+      setSelectedDay(cached.history[cached.history.length - 1] ?? null);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     setDays(range);
   }

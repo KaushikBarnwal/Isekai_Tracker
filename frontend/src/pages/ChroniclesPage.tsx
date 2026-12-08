@@ -1,6 +1,6 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { apiClient, ApiError } from '../api/client';
+import { apiClient, ApiError, buildChroniclesPath, getCached } from '../api/client';
 import { useToast } from '../components/ToastContext';
 import { usePageMeta } from '../hooks/usePageMeta';
 import type { ChroniclesPageData } from '../types/api';
@@ -10,7 +10,8 @@ export function ChroniclesPage() {
     'The Chronicles | Isekai Tracker',
     'Read, filter, and search your AI-illustrated adventure saga generated from your daily steps.'
   );
-  const [data, setData] = useState<ChroniclesPageData | null>(null);
+  const initialChronicles = getCached<ChroniclesPageData>(buildChroniclesPath({ page: 1, pageSize: 6 })) ?? null;
+  const [data, setData] = useState<ChroniclesPageData | null>(initialChronicles);
   const [selectedRegion, setSelectedRegion] = useState<string>('');
   const [searchInput, setSearchInput] = useState<string>('');
   const [appliedSearch, setAppliedSearch] = useState<string>('');
@@ -18,7 +19,7 @@ export function ChroniclesPage() {
   const [compactMode, setCompactMode] = useState<boolean>(false);
   const [expandedIds, setExpandedIds] = useState<Record<number, boolean>>({});
   const [regenStoryId, setRegenStoryId] = useState<number | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(!initialChronicles);
   const { showToast } = useToast();
   useEffect(() => {
     let active = true;

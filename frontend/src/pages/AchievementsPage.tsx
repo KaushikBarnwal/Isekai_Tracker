@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { apiClient, ApiError } from '../api/client';
+import { apiClient, ApiError, getCached } from '../api/client';
 import { useToast } from '../components/ToastContext';
 import { usePageMeta } from '../hooks/usePageMeta';
 import type { AchievementBadge, AchievementsData } from '../types/api';
@@ -25,9 +25,9 @@ export function AchievementsPage() {
     'Trophy Hall & Achievements | Isekai Tracker',
     'Unlock milestone badges and bonus EXP for step streaks, rare loot discoveries, and realm progression.'
   );
-  const [data, setData] = useState<AchievementsData | null>(null);
+  const [data, setData] = useState<AchievementsData | null>(() => getCached<AchievementsData>('/api/achievements') ?? null);
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>('ALL');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !getCached<AchievementsData>('/api/achievements'));
   const { showToast } = useToast();
 
   useEffect(() => {

@@ -14,8 +14,8 @@ from django.utils.timezone import localdate
 from ninja import NinjaAPI, Schema
 from ninja.errors import HttpError
 from ninja.security import SessionAuth
-from players.models import PlayerProfile, InventoryItem
-from tracker.achievements import compute_streak_summary, evaluate_achievements
+from players.models import PlayerAchievement, PlayerProfile, InventoryItem
+from tracker.achievements import ACHIEVEMENTS, compute_streak_summary, evaluate_achievements
 from tracker.fit_service import FitService
 from tracker.missions import spawn_mission_for_player
 from tracker.models import DailyMission, DailyStepLog
@@ -372,28 +372,51 @@ def auth_logout(request):
 def get_dashboard(request):
     """Return current player stats, today's step progress, and equipped gear."""
     player, _ = PlayerProfile.objects.get_or_create(user=request.user)
-    equipped_qs = InventoryItem.objects.filter(
-        player=player,
-        is_equipped=True,
-    ).select_related("item")
-    equipment = {
-        "weapon": equipped_qs.filter(item__item_type="WEAPON").first(),
-        "armor": equipped_qs.filter(item__item_type="ARMOR").first(),
-        "artifact": equipped_qs.filter(item__item_type="ARTIFACT").first(),
-        "consumable": equipped_qs.filter(item__item_type="CONSUMABLE").first(),
-    }
+    equipped_list = list(
+        InventoryItem.objects.filter(player=player, is_equipped=True).select_related("item")
+    )
+    equipment = {"weapon": None, "armor": None, "artifact": None, "consumable": None}
+    hp_bonus = 0
+    mana_bonus = 0
+    for inv in equipped_list:
+        hp_bonus += inv.item.hp_bonus
+        mana_bonus += inv.item.mana_bonus
+        slot_key = inv.item.item_type.lower()
+        if slot_key in equipment and equipment[slot_key] is None:
+            equipment[slot_key] = inv
+    vit_hp = player.vitality_buff_hp if player.has_active_vitality_buff else 0
+    vit_mana = player.vitality_buff_mana if player.has_active_vitality_buff else 0
+    max_hp = player.base_hp + hp_bonus + vit_hp
+    max_mana = player.base_mana + mana_bonus + vit_mana
+    current_hp = max_hp if player.current_hp is None else min(player.current_hp, max_hp)
     today = localdate()
     today_log = DailyStepLog.objects.filter(user=request.user, date=today).first()
     today_steps = today_log.steps if today_log else 0
     step_goal = max(player.daily_step_goal or 10000, 1000)
     step_progress_percentage = min((today_steps / step_goal) * 100, 100)
     current_streak, _, _, _ = compute_streak_summary(request.user, step_goal=step_goal)
-    newly_unlocked, all_badges = evaluate_achievements(player, apply_rewards=True)
-    unlocked_badges = sorted(
-        [b for b in all_badges if b["unlocked"]],
-        key=lambda b: b["unlocked_at"] or timezone.now(),
-        reverse=True,
-    )
+    ach_map = {a["slug"]: a for a in ACHIEVEMENTS}
+    unlocked_rows = list(PlayerAchievement.objects.filter(player=player).order_by("-unlocked_at"))
+    recent_badges = []
+    for row in unlocked_rows[:3]:
+        meta = ach_map.get(row.slug)
+        if meta:
+            recent_badges.append(
+                {
+                    "slug": meta["slug"],
+                    "title": meta["title"],
+                    "description": meta["description"],
+                    "category": meta["category"],
+                    "rarity": meta["rarity"],
+                    "icon": meta["icon"],
+                    "reward_exp": meta["reward_exp"],
+                    "unlocked": True,
+                    "unlocked_at": row.unlocked_at,
+                    "progress": meta["target"],
+                    "target": meta["target"],
+                    "progress_percentage": 100.0,
+                }
+            )
     today_mission = DailyMission.objects.filter(player=player, date=today).first()
     return {
         "player": {
@@ -403,9 +426,9 @@ def get_dashboard(request):
             "exp": player.exp,
             "exp_to_next_level": player.exp_to_next_level,
             "exp_progress_percentage": player.exp_progress_percentage,
-            "hp": player.hp,
-            "current_hp": player.effective_current_hp,
-            "mana": player.mana,
+            "hp": max_hp,
+            "current_hp": current_hp,
+            "mana": max_mana,
             "character_class": player.character_class,
             "avatar_emoji": player.avatar_emoji or "🧙‍♂️",
             "current_location": player.current_location,
@@ -418,10 +441,10 @@ def get_dashboard(request):
         "step_goal": step_goal,
         "step_progress_percentage": step_progress_percentage,
         "equipment": equipment,
-        "recent_badges": unlocked_badges[:3],
-        "unlocked_badges_count": len(unlocked_badges),
-        "total_badges_count": len(all_badges),
-        "newly_unlocked_badges": newly_unlocked,
+        "recent_badges": recent_badges,
+        "unlocked_badges_count": len(unlocked_rows),
+        "total_badges_count": len(ACHIEVEMENTS),
+        "newly_unlocked_badges": [],
         "today_mission": _serialize_mission(today_mission, today_steps),
     }
 
