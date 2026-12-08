@@ -40,6 +40,7 @@ export interface PlayerStats {
   exp_to_next_level: number;
   exp_progress_percentage: number;
   hp: number;
+  current_hp: number;
   mana: number;
   character_class: string;
   avatar_emoji: string;
@@ -90,6 +91,18 @@ export interface AchievementsData {
   badges: AchievementBadge[];
 }
 
+export interface DailyMission {
+  id: number;
+  date: string;
+  enemy_name: string;
+  tier: 'SCOUT' | 'ELITE' | 'BOSS' | 'PEACEFUL' | string;
+  target_steps: number;
+  reward_exp: number;
+  hp_penalty: number;
+  status: 'ACTIVE' | 'VICTORY' | 'DEFEATED' | 'PEACEFUL' | string;
+  progress_percentage: number;
+}
+
 export interface DashboardData {
   player: PlayerStats;
   today_steps: number;
@@ -105,6 +118,7 @@ export interface DashboardData {
   unlocked_badges_count: number;
   total_badges_count: number;
   newly_unlocked_badges: AchievementBadge[];
+  today_mission: DailyMission | null;
 }
 
 export interface ToggleEquipResult {
@@ -123,6 +137,7 @@ export interface UseConsumableResult {
   leveled_up: boolean;
   new_level: number;
   hp: number;
+  current_hp: number;
   mana: number;
   active_buffs: ActiveBuffs;
 }

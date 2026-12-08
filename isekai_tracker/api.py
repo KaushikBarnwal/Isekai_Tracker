@@ -17,7 +17,8 @@ from ninja.security import SessionAuth
 from players.models import PlayerProfile, InventoryItem
 from tracker.achievements import compute_streak_summary, evaluate_achievements
 from tracker.fit_service import FitService
-from tracker.models import DailyStepLog
+from tracker.missions import spawn_mission_for_player
+from tracker.models import DailyMission, DailyStepLog
 from tracker.services import apply_exp_and_level_ups
 from quests.generator import regenerate_story_image
 from quests.models import DailyStory
@@ -79,6 +80,7 @@ class PlayerStatsSchema(Schema):
     exp_to_next_level: int
     exp_progress_percentage: float
     hp: int
+    current_hp: int
     mana: int
     character_class: str
     avatar_emoji: str
@@ -141,6 +143,37 @@ class AchievementsResponseSchema(Schema):
     badges: list[AchievementBadgeSchema]
 
 
+class DailyMissionSchema(Schema):
+    id: int
+    date: str
+    enemy_name: str
+    tier: str
+    target_steps: int
+    reward_exp: int
+    hp_penalty: int
+    status: str
+    progress_percentage: float
+
+
+def _serialize_mission(mission: Optional[DailyMission], today_steps: int) -> Optional[dict]:
+    if not mission:
+        return None
+    pct = 100.0
+    if mission.target_steps > 0:
+        pct = round(min((today_steps / mission.target_steps) * 100, 100), 1)
+    return {
+        "id": mission.id,
+        "date": mission.date.isoformat(),
+        "enemy_name": mission.enemy_name,
+        "tier": mission.tier,
+        "target_steps": mission.target_steps,
+        "reward_exp": mission.reward_exp,
+        "hp_penalty": mission.hp_penalty,
+        "status": mission.status,
+        "progress_percentage": pct,
+    }
+
+
 class DashboardSchema(Schema):
     player: PlayerStatsSchema
     today_steps: int
@@ -151,6 +184,7 @@ class DashboardSchema(Schema):
     unlocked_badges_count: int
     total_badges_count: int
     newly_unlocked_badges: list[AchievementBadgeSchema]
+    today_mission: Optional[DailyMissionSchema] = None
 
 
 class ToggleEquipOutSchema(Schema):
@@ -169,6 +203,7 @@ class UseConsumableOutSchema(Schema):
     leveled_up: bool
     new_level: int
     hp: int
+    current_hp: int
     mana: int
     active_buffs: ActiveBuffsSchema
 
@@ -359,6 +394,7 @@ def get_dashboard(request):
         key=lambda b: b["unlocked_at"] or timezone.now(),
         reverse=True,
     )
+    today_mission = DailyMission.objects.filter(player=player, date=today).first()
     return {
         "player": {
             "username": request.user.username,
@@ -368,6 +404,7 @@ def get_dashboard(request):
             "exp_to_next_level": player.exp_to_next_level,
             "exp_progress_percentage": player.exp_progress_percentage,
             "hp": player.hp,
+            "current_hp": player.effective_current_hp,
             "mana": player.mana,
             "character_class": player.character_class,
             "avatar_emoji": player.avatar_emoji or "🧙‍♂️",
@@ -385,7 +422,19 @@ def get_dashboard(request):
         "unlocked_badges_count": len(unlocked_badges),
         "total_badges_count": len(all_badges),
         "newly_unlocked_badges": newly_unlocked,
+        "today_mission": _serialize_mission(today_mission, today_steps),
     }
+
+
+@api.post("/missions/scout", response=DailyMissionSchema, tags=["Missions"])
+def scout_today_mission(request):
+    """Roll today's DailyMission for the authenticated player (idempotent once per day)."""
+    player, _ = PlayerProfile.objects.get_or_create(user=request.user)
+    today = localdate()
+    mission, _ = spawn_mission_for_player(player, target_date=today, send_email=False)
+    today_log = DailyStepLog.objects.filter(user=request.user, date=today).first()
+    today_steps = today_log.steps if today_log else 0
+    return _serialize_mission(mission, today_steps)
 
 
 @api.get("/achievements", response=AchievementsResponseSchema, tags=["Achievements"])
@@ -507,7 +556,8 @@ def api_use_consumable(request, inventory_id: int):
                 player.vitality_buff_hp if player.has_active_vitality_buff else 0,
                 item.hp_bonus,
             )
-            effects.append(f"+{item.hp_bonus} HP for 24h")
+            player.heal_hp(item.hp_bonus)
+            effects.append(f"healed +{item.hp_bonus} HP & 24h Vitality Surge")
         if item.mana_bonus > 0:
             player.vitality_buff_mana = max(
                 player.vitality_buff_mana if player.has_active_vitality_buff else 0,
@@ -543,6 +593,7 @@ def api_use_consumable(request, inventory_id: int):
         "leveled_up": bool(levels_gained),
         "new_level": player.level,
         "hp": player.hp,
+        "current_hp": player.effective_current_hp,
         "mana": player.mana,
         "active_buffs": _serialize_active_buffs(player),
     }

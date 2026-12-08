@@ -49,6 +49,7 @@ export function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [scouting, setScouting] = useState(false);
   const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const { showToast } = useToast();
@@ -113,6 +114,26 @@ export function DashboardPage() {
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : 'Failed to disconnect Google Fit.';
       showToast(msg, 'error');
+    }
+  }
+
+  async function handleScoutMission() {
+    setScouting(true);
+    try {
+      const mission = await apiClient.scoutMission();
+      setData((prev) => (prev ? { ...prev, today_mission: mission } : prev));
+      if (mission.status === 'ACTIVE') {
+        showToast(
+          `⚔️ ${mission.tier} Encounter: ${mission.enemy_name} (${mission.target_steps.toLocaleString()} steps)!`,
+          'success'
+        );
+      } else {
+        showToast('🕊️ Scouts report peaceful roads today — +10% natural recovery tonight.', 'success');
+      }
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'Failed to scout mission.', 'error');
+    } finally {
+      setScouting(false);
     }
   }
   if (loading) {
@@ -268,6 +289,148 @@ export function DashboardPage() {
         </div>
       )}
 
+      {/* ACTIVE MISSION / DAILY ENCOUNTER */}
+      <div className="rpg-panel p-5 mb-6">
+        {data.today_mission ? (
+          data.today_mission.status === 'ACTIVE' ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="text-2xl" aria-hidden="true">⚔️</span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[10px] font-rpg font-bold uppercase tracking-widest text-rose-400">
+                        Daily Bounty
+                      </span>
+                      <span
+                        className={`rpg-tag ${
+                          data.today_mission.tier === 'BOSS'
+                            ? 'rpg-rarity-legendary'
+                            : data.today_mission.tier === 'ELITE'
+                              ? 'rpg-rarity-epic'
+                              : 'rpg-rarity-rare'
+                        }`}
+                      >
+                        {data.today_mission.tier}
+                      </span>
+                    </div>
+                    <h3 className="font-rpg text-lg font-bold rpg-heading truncate">
+                      {data.today_mission.enemy_name}
+                    </h3>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2 text-xs" style={{ fontFamily: 'var(--font-mono)' }}>
+                  <span
+                    className="rpg-tag text-emerald-300"
+                    style={{ borderColor: 'rgba(16,185,129,0.35)', background: 'rgba(16,185,129,0.1)' }}
+                  >
+                    ✨ +{data.today_mission.reward_exp} EXP
+                  </span>
+                  <span
+                    className="rpg-tag text-rose-300"
+                    style={{ borderColor: 'rgba(220,38,38,0.35)', background: 'rgba(220,38,38,0.1)' }}
+                  >
+                    💔 -{data.today_mission.hp_penalty} HP Risk
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between text-xs mb-1.5" style={{ fontFamily: 'var(--font-mono)' }}>
+                  <span className="rpg-muted">
+                    Steps to defeat ({today_steps >= data.today_mission.target_steps ? 'Victory secured at midnight!' : 'Resolves at midnight'})
+                  </span>
+                  <span className="rpg-accent-text font-bold">
+                    {today_steps.toLocaleString()} / {data.today_mission.target_steps.toLocaleString()}
+                  </span>
+                </div>
+                <div className="stat-bar-track relative" style={{ height: '18px' }}>
+                  <div
+                    className={`stat-bar-fill ${
+                      today_steps >= data.today_mission.target_steps
+                        ? 'bg-gradient-to-r from-emerald-700 to-emerald-400'
+                        : 'bg-gradient-to-r from-rose-700 to-amber-500'
+                    }`}
+                    style={{ width: `${data.today_mission.progress_percentage}%` }}
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <span
+                      className="text-[9px] font-bold text-white/90 uppercase tracking-widest"
+                      style={{ fontFamily: 'var(--font-mono)' }}
+                    >
+                      {data.today_mission.progress_percentage.toFixed(0)}%
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : data.today_mission.status === 'PEACEFUL' ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="text-2xl" aria-hidden="true">🕊️</span>
+                <div>
+                  <p className="text-[10px] font-rpg font-bold uppercase tracking-widest rpg-muted">
+                    Daily Patrol
+                  </p>
+                  <p className="font-rpg text-sm font-bold rpg-heading">
+                    Peaceful Roads Today — No enemy ambush spawned (+10% HP rest tonight)
+                  </p>
+                </div>
+              </div>
+              <span className="rpg-tag rpg-rarity-common">Safe Travel</span>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="text-2xl" aria-hidden="true">
+                  {data.today_mission.status === 'VICTORY' ? '🏆' : '💔'}
+                </span>
+                <div>
+                  <p className="text-[10px] font-rpg font-bold uppercase tracking-widest rpg-muted">
+                    Encounter Resolved
+                  </p>
+                  <p className="font-rpg text-sm font-bold rpg-heading">
+                    {data.today_mission.status === 'VICTORY'
+                      ? `Defeated ${data.today_mission.enemy_name} (+${data.today_mission.reward_exp} EXP)`
+                      : `Escaped ${data.today_mission.enemy_name} (-${data.today_mission.hp_penalty} HP)`}
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`rpg-tag ${
+                  data.today_mission.status === 'VICTORY' ? 'rpg-rarity-epic' : 'rpg-rarity-common'
+                }`}
+              >
+                {data.today_mission.status}
+              </span>
+            </div>
+          )
+        ) : (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="text-2xl" aria-hidden="true">🧭</span>
+              <div>
+                <p className="text-[10px] font-rpg font-bold uppercase tracking-widest rpg-muted">
+                  Daily Encounter
+                </p>
+                <p className="text-sm rpg-heading font-semibold">
+                  Send guild scouts ahead to check for today&apos;s enemy ambush (55% spawn chance).
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={scouting}
+              onClick={handleScoutMission}
+              className="rpg-btn px-4 py-2 text-xs bg-gradient-to-br from-rose-700 to-rose-900 border border-rose-400/40 text-white cursor-pointer disabled:opacity-50 self-start sm:self-center flex-shrink-0"
+            >
+              {scouting ? 'Scouting...' : '⚔️ Scout Ahead'}
+            </button>
+          </div>
+        )}
+      </div>
+
       {/* STATS ROW (3 Columns) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
         {/* COLUMN 1: Combat Vitals */}
@@ -278,15 +441,28 @@ export function DashboardPage() {
           <div className="space-y-4">
             <div>
               <div className="flex justify-between items-end mb-1.5">
-                <span className="text-rose-400 font-bold tracking-widest uppercase text-xs font-rpg">
-                  HP
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-rose-400 font-bold tracking-widest uppercase text-xs font-rpg">
+                    HP
+                  </span>
+                  {player.current_hp < player.hp && (
+                    <Link
+                      to="/inventory"
+                      className="text-[10px] font-bold uppercase tracking-wider rpg-accent-text underline"
+                    >
+                      🧪 Heal
+                    </Link>
+                  )}
+                </div>
                 <span className="text-rose-300 font-mono text-sm" style={{ fontFamily: 'var(--font-mono)' }}>
-                  {player.hp}
+                  {player.current_hp} <span className="rpg-muted">/ {player.hp}</span>
                 </span>
               </div>
               <div className="stat-bar-track" style={{ borderColor: 'rgba(220,38,38,0.3)' }}>
-                <div className="stat-bar-fill bg-gradient-to-r from-rose-700 to-rose-500 w-full" />
+                <div
+                  className="stat-bar-fill bg-gradient-to-r from-rose-700 to-rose-500"
+                  style={{ width: `${Math.min((player.current_hp / Math.max(player.hp, 1)) * 100, 100)}%` }}
+                />
               </div>
             </div>
             <div>

@@ -4,7 +4,7 @@ import logging
 from django.utils import timezone
 from datetime import timedelta
 from players.models import Item, InventoryItem
-from .models import DailyStepLog, PendingStory
+from .models import DailyMission, DailyStepLog, PendingStory
 from .constants import *
 from .utils import send_loot_email
 
@@ -117,6 +117,33 @@ def process_daily_steps(player_profile, step_log):
     # Apply the boost to today's steps!
     base_exp = math.floor(step_log.steps * EXP_PER_STEP)
     total_exp_gained = math.floor(base_exp * exp_boost)
+
+    # 2a. Resolve active DailyMission for step_log.date (or gently heal on peaceful days)
+    active_mission = DailyMission.objects.filter(
+        player=player_profile,
+        date=step_log.date,
+        status='ACTIVE',
+    ).first()
+    if active_mission:
+        if step_log.steps >= active_mission.target_steps:
+            active_mission.status = 'VICTORY'
+            total_exp_gained += active_mission.reward_exp
+            logger.info(
+                f"🏆 {player_profile.user.username} defeated {active_mission.enemy_name} "
+                f"(+{active_mission.reward_exp} Bonus EXP)!"
+            )
+        else:
+            active_mission.status = 'DEFEATED'
+            player_profile.take_damage(active_mission.hp_penalty)
+            player_profile.save(update_fields=['current_hp'])
+            logger.info(
+                f"💥 {player_profile.user.username} took -{active_mission.hp_penalty} HP from {active_mission.enemy_name}."
+            )
+        active_mission.save(update_fields=['status'])
+    else:
+        player_profile.heal_hp(max(5, player_profile.hp // 10))
+        player_profile.save(update_fields=['current_hp'])
+
     logger.info(f"⚔️ {player_profile.user.username}: +{total_exp_gained} EXP from {step_log.steps} steps.")
 
     # 3. Processing Levels & Region Discoveries

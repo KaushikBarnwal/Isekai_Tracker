@@ -32,3 +32,34 @@ class PendingStory(models.Model):
 
     def __str__(self):
         return f"PendingStory for {self.player.user.username} (Level {self.target_level}) - Scheduled: {self.scheduled_time}"
+
+class DailyMission(models.Model):
+    TIER_CHOICES = [
+        ('SCOUT', 'Scout'),
+        ('ELITE', 'Elite'),
+        ('BOSS', 'Boss'),
+        ('PEACEFUL', 'Peaceful'),
+    ]
+    STATUS_CHOICES = [
+        ('ACTIVE', 'Active'),
+        ('VICTORY', 'Victory'),
+        ('DEFEATED', 'Defeated'),
+        ('PEACEFUL', 'Peaceful'),
+    ]
+    player = models.ForeignKey('players.PlayerProfile', on_delete=models.CASCADE, related_name='missions')
+    date = models.DateField()
+    enemy_name = models.CharField(max_length=120, blank=True, default='')
+    tier = models.CharField(max_length=20, choices=TIER_CHOICES, default='PEACEFUL')
+    target_steps = models.PositiveIntegerField(default=0)
+    reward_exp = models.PositiveIntegerField(default=0)
+    hp_penalty = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PEACEFUL')
+    email_sent = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('player', 'date')
+        ordering = ['-date']
+
+    def __str__(self):
+        return f"{self.player.user.username} - {self.date}: {self.tier} ({self.status})"

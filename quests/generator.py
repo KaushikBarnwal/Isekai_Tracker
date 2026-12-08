@@ -10,6 +10,7 @@ from groq import Groq
 
 from players.models import InventoryItem, PlayerProfile
 from tracker.constants import REGION_ENEMIES, WORLD_REGIONS
+from tracker.models import DailyMission
 from .models import DailyStory
 
 GROQ_CLIENT = Groq(api_key=settings.GROQ_API_KEY)
@@ -182,7 +183,25 @@ def generate_isekai_chapter(player_id, steps, exp_gained, leveled_up, target_lev
         else "The hero awakens in a new world with no memory."
     )
     env_desc = _get_region_env_desc(player.world_region, player.current_location)
-    day_vibe, is_combat = _pick_step_tier_event(steps, player.world_region, leveled_up, found_item)
+    mission = (
+        DailyMission.objects.filter(player=player, date=story_date).first()
+        if story_date
+        else None
+    )
+    if mission and mission.status == "VICTORY":
+        day_vibe = (
+            f"Mission Victory: After marching {steps} steps, the hero defeated the "
+            f"{mission.tier.lower()} threat {mission.enemy_name} in a decisive battle!"
+        )
+        is_combat = True
+    elif mission and mission.status == "DEFEATED":
+        day_vibe = (
+            f"Narrow Escape: Ambushed by {mission.enemy_name}, the hero fell short of the "
+            f"{mission.target_steps:,}-step mark and retreated after taking {mission.hp_penalty} HP damage."
+        )
+        is_combat = True
+    else:
+        day_vibe, is_combat = _pick_step_tier_event(steps, player.world_region, leveled_up, found_item)
     camera = random.choice(CAMERA_ANGLES)
     lighting = random.choice(LIGHTING_MOODS)
     item_context = f"During the journey, the hero discovered a {found_item.name}!" if found_item else ""

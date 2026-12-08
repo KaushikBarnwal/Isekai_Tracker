@@ -11,6 +11,7 @@ class PlayerProfile(models.Model):
     level = models.PositiveIntegerField(default=1)
     exp = models.PositiveIntegerField(default=0)
     base_hp = models.PositiveIntegerField(default=100)
+    current_hp = models.PositiveIntegerField(null=True, blank=True)
     base_mana = models.PositiveIntegerField(default=20)
     character_class = models.CharField(max_length=100, default="Novice")
     # OAuth Fields
@@ -62,6 +63,23 @@ class PlayerProfile(models.Model):
         bonus = sum(inv.item.mana_bonus for inv in self.inventory.all() if inv.is_equipped)
         buff = self.vitality_buff_mana if self.has_active_vitality_buff else 0
         return self.base_mana + bonus + buff
+
+    @property
+    def effective_current_hp(self):
+        max_hp = self.hp
+        if self.current_hp is None:
+            return max_hp
+        return min(self.current_hp, max_hp)
+
+    def heal_hp(self, amount: int):
+        if amount <= 0:
+            return
+        self.current_hp = min(self.hp, self.effective_current_hp + amount)
+
+    def take_damage(self, amount: int):
+        if amount <= 0:
+            return
+        self.current_hp = max(1, self.effective_current_hp - amount)
 
     @property
     def exp_to_next_level(self):

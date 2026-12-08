@@ -2,6 +2,7 @@ import type {
   AchievementsData,
   AuthStatus,
   ChroniclesPageData,
+  DailyMission,
   DashboardData,
   InventoryItem,
   ProfileData,
@@ -78,6 +79,7 @@ export const apiClient = {
     }),
   logout: () => request<AuthStatus>('/api/auth/logout', { method: 'POST' }),
   getDashboard: () => request<DashboardData>('/api/dashboard'),
+  scoutMission: () => request<DailyMission>('/api/missions/scout', { method: 'POST' }),
   getAchievements: (category?: string) =>
     request<AchievementsData>(
       `/api/achievements${category && category !== 'ALL' ? `?category=${encodeURIComponent(category)}` : ''}`
