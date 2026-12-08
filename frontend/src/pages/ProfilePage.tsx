@@ -1,6 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient, ApiError } from '../api/client';
+import { useToast } from '../components/ToastContext';
 import { usePageMeta } from '../hooks/usePageMeta';
 import type { ProfileData } from '../types/api';
 
@@ -19,8 +20,8 @@ export function ProfilePage() {
   const [aiSeed, setAiSeed] = useState<string>('42');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { showToast } = useToast();
   useEffect(() => {
     let active = true;
     apiClient
@@ -51,23 +52,18 @@ export function ProfilePage() {
     const parsedSeed = Number.parseInt(aiSeed, 10);
     const parsedGoal = Number.parseInt(dailyStepGoal, 10);
     if (Number.isNaN(parsedGoal) || parsedGoal < 1000 || parsedGoal > 50000) {
-      setError('Daily step goal must be between 1,000 and 50,000 steps.');
-      setStatusMessage(null);
+      showToast('Daily step goal must be between 1,000 and 50,000 steps.', 'error');
       return;
     }
     if (trimmedDesc.length < 10) {
-      setError('Visual description must be at least 10 characters.');
-      setStatusMessage(null);
+      showToast('Visual description must be at least 10 characters.', 'error');
       return;
     }
     if (Number.isNaN(parsedSeed) || parsedSeed < 0) {
-      setError('AI generation seed must be a non-negative integer.');
-      setStatusMessage(null);
+      showToast('AI generation seed must be a non-negative integer.', 'error');
       return;
     }
     setSaving(true);
-    setError(null);
-    setStatusMessage(null);
     try {
       const updated = await apiClient.updateProfile({
         character_class: characterClass,
@@ -77,9 +73,9 @@ export function ProfilePage() {
         ai_seed: parsedSeed,
       });
       setProfile(updated);
-      setStatusMessage('Hero customization & narrative DNA updated!');
+      showToast('Hero customization & narrative DNA updated!', 'success');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to update profile.');
+      showToast(err instanceof ApiError ? err.message : 'Failed to update profile.', 'error');
     } finally {
       setSaving(false);
     }
@@ -127,16 +123,6 @@ export function ProfilePage() {
           ← Stronghold
         </Link>
       </div>
-      {statusMessage && (
-        <div role="status" className="rpg-panel p-4 border-emerald-600 text-sm text-emerald-400">
-          ✨ {statusMessage}
-        </div>
-      )}
-      {error && (
-        <div role="alert" className="rpg-panel p-4 border-rose-600 text-sm text-rose-400">
-          ⚠️ {error}
-        </div>
-      )}
       <div className="rpg-panel rpg-ornament p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
         <div className="min-w-0">
           <span className="text-[10px] font-rpg font-bold uppercase tracking-widest rpg-muted">

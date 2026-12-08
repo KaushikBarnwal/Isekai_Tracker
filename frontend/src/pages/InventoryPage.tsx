@@ -66,8 +66,6 @@ export function InventoryPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const { showToast } = useToast();
 
   useEffect(() => {
@@ -78,7 +76,7 @@ export function InventoryPage() {
         if (active) setItems(res);
       })
       .catch((err) => {
-        if (active) setError(err instanceof ApiError ? err.message : 'Failed to load inventory.');
+        if (active) showToast(err instanceof ApiError ? err.message : 'Failed to load inventory.', 'error');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -86,7 +84,7 @@ export function InventoryPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [showToast]);
 
   const equippedCount = useMemo(
     () => items.filter((entry) => entry.is_equipped).length,
@@ -125,8 +123,6 @@ export function InventoryPage() {
 
   async function handleToggleEquip(target: InventoryItem) {
     setBusyId(target.id);
-    setError(null);
-    setStatusMessage(null);
     try {
       const res = await apiClient.toggleEquip(target.id);
       setItems((prev) =>
@@ -143,11 +139,9 @@ export function InventoryPage() {
       const msg = res.is_equipped
         ? `Equipped ${target.item.name}! (HP: ${res.hp}, MP: ${res.mana})`
         : `Unequipped ${target.item.name}.`;
-      setStatusMessage(msg);
       showToast(msg, 'success');
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : 'Could not update equipment.';
-      setError(msg);
       showToast(msg, 'error');
     } finally {
       setBusyId(null);
@@ -156,8 +150,6 @@ export function InventoryPage() {
 
   async function handleUseConsumable(target: InventoryItem) {
     setBusyId(target.id);
-    setError(null);
-    setStatusMessage(null);
     try {
       const res = await apiClient.useConsumable(target.id);
       setItems((prev) =>
@@ -167,11 +159,9 @@ export function InventoryPage() {
               entry.id === target.id ? { ...entry, quantity: res.remaining_quantity } : entry
             )
       );
-      setStatusMessage(res.message);
       showToast(res.message, 'success');
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : 'Could not use consumable.';
-      setError(msg);
       showToast(msg, 'error');
     } finally {
       setBusyId(null);
@@ -196,7 +186,6 @@ export function InventoryPage() {
             </p>
           </div>
         </div>
-
         <div className="flex flex-wrap items-center gap-3">
           <div className="rpg-panel px-4 py-2 flex items-center gap-3">
             <span className="rpg-muted text-xs sm:text-sm" style={{ fontFamily: 'var(--font-mono)' }}>
@@ -215,7 +204,6 @@ export function InventoryPage() {
           </Link>
         </div>
       </div>
-
       {/* FILTER, SEARCH & SORT BAR */}
       <div className="rpg-panel p-4 mb-6 space-y-3">
         <div className="flex flex-col sm:flex-row gap-2.5">
@@ -230,7 +218,6 @@ export function InventoryPage() {
             placeholder="Search by item name, rarity, or bonus..."
             className="rpg-input flex-1 px-3.5 py-2 text-sm"
           />
-
           <div className="flex items-center gap-2">
             <label htmlFor="armory-sort" className="text-[11px] font-rpg font-bold uppercase tracking-wider rpg-muted">
               Sort
@@ -248,7 +235,6 @@ export function InventoryPage() {
             </select>
           </div>
         </div>
-
         <div className="flex flex-wrap gap-1.5">
           {FILTERS.map((tab) => (
             <button
@@ -271,19 +257,6 @@ export function InventoryPage() {
           ))}
         </div>
       </div>
-
-      {statusMessage && (
-        <div role="status" className="rpg-panel p-4 mb-6 border-emerald-600 text-sm text-emerald-400">
-          ✨ {statusMessage}
-        </div>
-      )}
-
-      {error && (
-        <div role="alert" className="rpg-panel p-4 mb-6 border-rose-600 text-sm text-rose-400">
-          ⚠️ {error}
-        </div>
-      )}
-
       {loading ? (
         <div className="rpg-panel p-12 text-center rpg-muted font-rpg uppercase tracking-widest text-xs">
           Opening your pack...
@@ -354,7 +327,6 @@ export function InventoryPage() {
                       </span>
                     )}
                   </div>
-
                   <div className="flex flex-wrap items-center justify-end gap-1">
                     {entry.is_equipped && !isConsumable && (
                       <span className="bg-emerald-600 text-white text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-sm inline-flex items-center gap-1">
@@ -367,15 +339,12 @@ export function InventoryPage() {
                     </span>
                   </div>
                 </div>
-
                 <h3 className="font-rpg text-sm font-bold rpg-heading mb-1 leading-tight group-hover:rpg-accent-text transition-colors">
                   {entry.item.name}
                 </h3>
-
                 <p className="text-xs rpg-muted italic mb-3 flex-grow leading-relaxed">
                   {entry.item.description}
                 </p>
-
                 <div className="flex flex-wrap gap-1.5 mb-3">
                   {entry.item.hp_bonus > 0 && (
                     <div
@@ -418,7 +387,6 @@ export function InventoryPage() {
                     </div>
                   )}
                 </div>
-
                 <div className="mt-auto pt-2" style={{ borderTop: '1px solid var(--rpg-border)' }}>
                   {isConsumable ? (
                     <button

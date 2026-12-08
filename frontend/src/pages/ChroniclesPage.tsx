@@ -18,9 +18,7 @@ export function ChroniclesPage() {
   const [compactMode, setCompactMode] = useState<boolean>(false);
   const [expandedIds, setExpandedIds] = useState<Record<number, boolean>>({});
   const [regenStoryId, setRegenStoryId] = useState<number | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
   const { showToast } = useToast();
   useEffect(() => {
     let active = true;
@@ -33,11 +31,10 @@ export function ChroniclesPage() {
       })
       .then((res) => {
         if (!active) return;
-        setError(null);
         setData(res);
       })
       .catch((err) => {
-        if (active) setError(err instanceof ApiError ? err.message : 'Failed to load chronicles.');
+        if (active) showToast(err instanceof ApiError ? err.message : 'Failed to load chronicles.', 'error');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -45,7 +42,7 @@ export function ChroniclesPage() {
     return () => {
       active = false;
     };
-  }, [selectedRegion, appliedSearch, page]);
+  }, [selectedRegion, appliedSearch, page, showToast]);
   function handleRegionSelect(region: string) {
     setLoading(true);
     setSelectedRegion(region);
@@ -75,8 +72,6 @@ export function ChroniclesPage() {
 
   async function handleRegenerateImage(storyId: number) {
     setRegenStoryId(storyId);
-    setError(null);
-    setStatusMessage(null);
     try {
       const res = await apiClient.regenerateStoryImage(storyId);
       setData((prev) =>
@@ -92,11 +87,9 @@ export function ChroniclesPage() {
             }
           : prev
       );
-      setStatusMessage(res.message);
       showToast(res.message, 'success');
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : 'Failed to regenerate scene.';
-      setError(msg);
       showToast(msg, 'error');
     } finally {
       setRegenStoryId(null);
@@ -209,17 +202,6 @@ export function ChroniclesPage() {
           </div>
         )}
       </div>
-      {statusMessage && (
-        <div role="status" className="rpg-panel p-4 mb-6 border-emerald-600 text-sm text-emerald-400">
-          ✨ {statusMessage}
-        </div>
-      )}
-
-      {error && (
-        <div role="alert" className="rpg-panel p-4 mb-6 border-rose-600 text-sm text-rose-400">
-          ⚠️ {error}
-        </div>
-      )}
       {loading ? (
         <div className="rpg-panel p-12 text-center rpg-muted font-rpg uppercase tracking-widest text-xs">
           Unrolling ancient scrolls...

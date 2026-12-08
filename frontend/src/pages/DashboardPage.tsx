@@ -50,7 +50,7 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
-  const [banner, setBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const { showToast } = useToast();
   useEffect(() => {
     let active = true;
@@ -61,10 +61,7 @@ export function DashboardPage() {
       })
       .catch((err) => {
         if (active) {
-          setBanner({
-            type: 'error',
-            text: err instanceof ApiError ? err.message : 'Failed to load stronghold.',
-          });
+          setLoadError(err instanceof ApiError ? err.message : 'Failed to load stronghold.');
         }
       })
       .finally(() => {
@@ -80,38 +77,32 @@ export function DashboardPage() {
       return;
     }
     setSyncing(true);
-    setBanner(null);
     try {
       const res = await apiClient.syncFit();
       if (res.needs_oauth) {
         window.location.href = '/login-fit/';
         return;
       }
-      setBanner({ type: 'success', text: res.message });
       showToast(res.message, 'success');
       const refreshed = await apiClient.getDashboard();
       setData(refreshed);
       setAnalyticsRefreshKey((k) => k + 1);
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : 'Failed to sync Google Fit.';
-      setBanner({ type: 'error', text: msg });
       showToast(msg, 'error');
     } finally {
       setSyncing(false);
     }
   }
   async function handleSeverConnection() {
-    setBanner(null);
     try {
       const res = await apiClient.unsyncFit();
-      setBanner({ type: 'success', text: res.message });
       showToast(res.message, 'success');
       const refreshed = await apiClient.getDashboard();
       setData(refreshed);
       setAnalyticsRefreshKey((k) => k + 1);
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : 'Failed to disconnect Google Fit.';
-      setBanner({ type: 'error', text: msg });
       showToast(msg, 'error');
     }
   }
@@ -128,7 +119,7 @@ export function DashboardPage() {
         <div className="rpg-panel rpg-ornament p-8 text-center">
           <span className="text-6xl mb-4 block">🌌</span>
           <h2 className="font-rpg text-2xl font-bold rpg-heading mb-2">An Empty Destiny</h2>
-          <p className="text-sm rpg-muted">{banner?.text || 'Unable to load hero data.'}</p>
+          <p className="text-sm rpg-muted">{loadError || 'Unable to load hero data.'}</p>
         </div>
       </div>
     );
@@ -137,17 +128,6 @@ export function DashboardPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-10 pt-14">
-      {banner && (
-        <div
-          role={banner.type === 'error' ? 'alert' : 'status'}
-          className={`rpg-panel p-4 mb-6 flex items-center gap-3 ${
-            banner.type === 'success' ? 'border-emerald-600' : 'border-rose-600'
-          }`}
-        >
-          <span className="text-lg" aria-hidden="true">{banner.type === 'success' ? '✨' : '⚠️'}</span>
-          <span className="text-sm font-medium tracking-wide break-words">{banner.text}</span>
-        </div>
-      )}
       {/* HERO BANNER */}
       <div className="rpg-panel rpg-ornament overflow-hidden mb-6">
         <div className="p-6 md:p-8">
