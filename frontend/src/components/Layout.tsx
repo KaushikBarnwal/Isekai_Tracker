@@ -13,6 +13,7 @@ const navItems = [
   { to: '/dashboard', label: 'Stronghold', activeClass: 'rpg-accent-text border-2', activeStyle: true },
   { to: '/inventory', label: 'Inventory', activeClass: 'text-emerald-400 border-2 border-emerald-500/40 bg-emerald-500/10', activeStyle: false },
   { to: '/chronicles', label: 'Chronicles', activeClass: 'text-purple-400 border-2 border-purple-500/40 bg-purple-500/10', activeStyle: false },
+  { to: '/achievements', label: 'Trophies', activeClass: 'rpg-accent-text border-2 border-amber-500/40 bg-amber-500/10', activeStyle: false },
   { to: '/profile', label: 'Profile', activeClass: 'text-indigo-400 border-2 border-indigo-500/40 bg-indigo-500/10', activeStyle: false },
 ];
 

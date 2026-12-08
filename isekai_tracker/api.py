@@ -15,6 +15,7 @@ from ninja import NinjaAPI, Schema
 from ninja.errors import HttpError
 from ninja.security import SessionAuth
 from players.models import PlayerProfile, InventoryItem
+from tracker.achievements import compute_streak_summary, evaluate_achievements
 from tracker.fit_service import FitService
 from tracker.models import DailyStepLog
 from tracker.services import apply_exp_and_level_ups
@@ -118,34 +119,26 @@ class StepAnalyticsSchema(Schema):
     history: list[DailyStepPointSchema]
 
 
-def _compute_streak_summary(user, step_goal: int = 10000):
-    """Compute current streak, longest streak, and lifetime total steps for a user."""
-    logs = list(DailyStepLog.objects.filter(user=user).order_by("date").values("date", "steps"))
-    total_steps = sum(row["steps"] for row in logs)
-    steps_by_date = {row["date"]: row["steps"] for row in logs}
-    goal_dates = sorted({row["date"] for row in logs if row["steps"] >= step_goal})
-    if not goal_dates:
-        return 0, 0, total_steps, steps_by_date
-    longest_streak = 0
-    running = 0
-    prev_day = None
-    for d in goal_dates:
-        if prev_day is not None and (d - prev_day).days == 1:
-            running += 1
-        else:
-            running = 1
-        if running > longest_streak:
-            longest_streak = running
-        prev_day = d
-    goal_set = set(goal_dates)
-    today = localdate()
-    anchor = today if today in goal_set else (today - timedelta(days=1))
-    current_streak = 0
-    cursor = anchor
-    while cursor in goal_set:
-        current_streak += 1
-        cursor -= timedelta(days=1)
-    return current_streak, longest_streak, total_steps, steps_by_date
+class AchievementBadgeSchema(Schema):
+    slug: str
+    title: str
+    description: str
+    category: str
+    rarity: str
+    icon: str
+    reward_exp: int
+    unlocked: bool
+    unlocked_at: Optional[datetime] = None
+    progress: int
+    target: int
+    progress_percentage: float
+
+
+class AchievementsResponseSchema(Schema):
+    unlocked_count: int
+    total_count: int
+    newly_unlocked: list[AchievementBadgeSchema]
+    badges: list[AchievementBadgeSchema]
 
 
 class DashboardSchema(Schema):
@@ -154,6 +147,10 @@ class DashboardSchema(Schema):
     step_goal: int
     step_progress_percentage: float
     equipment: dict[str, Optional[InventoryItemSchema]]
+    recent_badges: list[AchievementBadgeSchema]
+    unlocked_badges_count: int
+    total_badges_count: int
+    newly_unlocked_badges: list[AchievementBadgeSchema]
 
 
 class ToggleEquipOutSchema(Schema):
@@ -355,7 +352,13 @@ def get_dashboard(request):
     today_steps = today_log.steps if today_log else 0
     step_goal = max(player.daily_step_goal or 10000, 1000)
     step_progress_percentage = min((today_steps / step_goal) * 100, 100)
-    current_streak, _, _, _ = _compute_streak_summary(request.user, step_goal=step_goal)
+    current_streak, _, _, _ = compute_streak_summary(request.user, step_goal=step_goal)
+    newly_unlocked, all_badges = evaluate_achievements(player, apply_rewards=True)
+    unlocked_badges = sorted(
+        [b for b in all_badges if b["unlocked"]],
+        key=lambda b: b["unlocked_at"] or timezone.now(),
+        reverse=True,
+    )
     return {
         "player": {
             "username": request.user.username,
@@ -378,6 +381,28 @@ def get_dashboard(request):
         "step_goal": step_goal,
         "step_progress_percentage": step_progress_percentage,
         "equipment": equipment,
+        "recent_badges": unlocked_badges[:3],
+        "unlocked_badges_count": len(unlocked_badges),
+        "total_badges_count": len(all_badges),
+        "newly_unlocked_badges": newly_unlocked,
+    }
+
+
+@api.get("/achievements", response=AchievementsResponseSchema, tags=["Achievements"])
+def list_achievements(request, category: Optional[str] = None):
+    """Evaluate and return all achievement badges with live progress."""
+    player, _ = PlayerProfile.objects.get_or_create(user=request.user)
+    newly_unlocked, all_badges = evaluate_achievements(player, apply_rewards=True)
+    unlocked_count = sum(1 for b in all_badges if b["unlocked"])
+    badges = all_badges
+    if category and category.strip().upper() != "ALL":
+        cat = category.strip().upper()
+        badges = [b for b in all_badges if b["category"] == cat]
+    return {
+        "unlocked_count": unlocked_count,
+        "total_count": len(all_badges),
+        "newly_unlocked": newly_unlocked,
+        "badges": badges,
     }
 
 
@@ -387,7 +412,7 @@ def get_analytics(request, days: int = 14):
     player, _ = PlayerProfile.objects.get_or_create(user=request.user)
     allowed_days = days if days in (7, 14, 30) else 14
     step_goal = max(player.daily_step_goal or 10000, 1000)
-    current_streak, longest_streak, total_steps, steps_by_date = _compute_streak_summary(
+    current_streak, longest_streak, total_steps, steps_by_date = compute_streak_summary(
         request.user, step_goal=step_goal
     )
     today = localdate()

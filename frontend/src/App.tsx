@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { apiClient } from './api/client';
 import { Layout } from './components/Layout';
 import { ToastProvider } from './components/ToastContext';
+import { AchievementsPage } from './pages/AchievementsPage';
 import { ChroniclesPage } from './pages/ChroniclesPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { HomePage } from './pages/HomePage';
@@ -85,6 +86,10 @@ export function App() {
           <Route
             path="/chronicles"
             element={username ? <ChroniclesPage /> : <Navigate to="/login" replace />}
+          />
+          <Route
+            path="/achievements"
+            element={username ? <AchievementsPage /> : <Navigate to="/login" replace />}
           />
           <Route
             path="/profile"

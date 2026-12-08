@@ -165,5 +165,6 @@ def process_daily_steps(player_profile, step_log):
     player_profile.save()
     step_log.is_processed = True
     step_log.save()
-    
+    from .achievements import evaluate_achievements
+    evaluate_achievements(player_profile, apply_rewards=True)
     return True

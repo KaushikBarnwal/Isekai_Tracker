@@ -105,3 +105,15 @@ class InventoryItem(models.Model):
 
     def __str__(self):
         return f"{self.player.user.username}'s {self.item.name} (x{self.quantity})"
+
+class PlayerAchievement(models.Model):
+    player = models.ForeignKey('PlayerProfile', on_delete=models.CASCADE, related_name="achievements")
+    slug = models.CharField(max_length=64)
+    unlocked_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('player', 'slug')
+        ordering = ['-unlocked_at']
+
+    def __str__(self):
+        return f"{self.player.user.username} unlocked {self.slug}"

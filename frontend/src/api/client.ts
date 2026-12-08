@@ -1,4 +1,5 @@
 import type {
+  AchievementsData,
   AuthStatus,
   ChroniclesPageData,
   DashboardData,
@@ -77,6 +78,10 @@ export const apiClient = {
     }),
   logout: () => request<AuthStatus>('/api/auth/logout', { method: 'POST' }),
   getDashboard: () => request<DashboardData>('/api/dashboard'),
+  getAchievements: (category?: string) =>
+    request<AchievementsData>(
+      `/api/achievements${category && category !== 'ALL' ? `?category=${encodeURIComponent(category)}` : ''}`
+    ),
   getAnalytics: (days: 7 | 14 | 30 = 14) =>
     request<StepAnalyticsData>(`/api/analytics?days=${days}`),
   getInventory: () => request<InventoryItem[]>('/api/inventory'),

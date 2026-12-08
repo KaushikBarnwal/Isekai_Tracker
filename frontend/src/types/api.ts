@@ -68,6 +68,28 @@ export interface StepAnalyticsData {
   history: DailyStepPoint[];
 }
 
+export interface AchievementBadge {
+  slug: string;
+  title: string;
+  description: string;
+  category: 'STREAK' | 'LOOT' | 'STEPS' | 'EXPLORATION' | string;
+  rarity: string;
+  icon: string;
+  reward_exp: number;
+  unlocked: boolean;
+  unlocked_at: string | null;
+  progress: number;
+  target: number;
+  progress_percentage: number;
+}
+
+export interface AchievementsData {
+  unlocked_count: number;
+  total_count: number;
+  newly_unlocked: AchievementBadge[];
+  badges: AchievementBadge[];
+}
+
 export interface DashboardData {
   player: PlayerStats;
   today_steps: number;
@@ -79,6 +101,10 @@ export interface DashboardData {
     artifact: InventoryItem | null;
     consumable: InventoryItem | null;
   };
+  recent_badges: AchievementBadge[];
+  unlocked_badges_count: number;
+  total_badges_count: number;
+  newly_unlocked_badges: AchievementBadge[];
 }
 
 export interface ToggleEquipResult {

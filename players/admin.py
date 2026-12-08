@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import PlayerProfile, Item, InventoryItem
+from .models import PlayerProfile, Item, InventoryItem, PlayerAchievement
 
 # Register your models here.
 admin.site.register(PlayerProfile)
@@ -19,3 +19,9 @@ class InventoryItemAdmin(admin.ModelAdmin):
     def get_item_name(self, obj):
         return obj.item.name
     get_item_name.short_description = 'Item'
+
+@admin.register(PlayerAchievement)
+class PlayerAchievementAdmin(admin.ModelAdmin):
+    list_display = ('player', 'slug', 'unlocked_at')
+    list_filter = ('slug',)
+    search_fields = ('player__user__username', 'slug')

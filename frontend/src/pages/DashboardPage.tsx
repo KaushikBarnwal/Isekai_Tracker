@@ -57,7 +57,16 @@ export function DashboardPage() {
     apiClient
       .getDashboard()
       .then((res) => {
-        if (active) setData(res);
+        if (!active) return;
+        setData(res);
+        if (res.newly_unlocked_badges.length > 0) {
+          const first = res.newly_unlocked_badges[0];
+          const extra =
+            res.newly_unlocked_badges.length > 1
+              ? ` (+${res.newly_unlocked_badges.length - 1} more)`
+              : '';
+          showToast(`🏆 Unlocked ${first.title}${extra}!`, 'success');
+        }
       })
       .catch((err) => {
         if (active) {
@@ -70,7 +79,7 @@ export function DashboardPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [showToast]);
   async function handleSyncDestiny() {
     if (!data?.player.google_fit_connected) {
       window.location.href = '/login-fit/';
@@ -404,6 +413,42 @@ export function DashboardPage() {
       </div>
       {/* STREAKS & STEP CHART */}
       <StepAnalyticsPanel refreshTrigger={analyticsRefreshKey} />
+      {/* TROPHY SHOWCASE */}
+      <div className="rpg-panel p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1.5">
+          <h3 className="text-[11px] font-rpg font-bold rpg-muted uppercase tracking-widest flex items-center gap-2">
+            <span aria-hidden="true">🏆</span>
+            TROPHY SHOWCASE ({data.unlocked_badges_count} / {data.total_badges_count})
+          </h3>
+          {data.recent_badges.length > 0 ? (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {data.recent_badges.map((badge) => (
+                <span
+                  key={badge.slug}
+                  className="rpg-tag rpg-accent-text"
+                  style={{
+                    borderColor: 'var(--rpg-accent)',
+                    background: 'var(--rpg-accent-dim)',
+                  }}
+                >
+                  <span>{badge.icon}</span>
+                  <span>{badge.title}</span>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs rpg-muted">
+              Complete step streaks, find rare loot, or unlock regions to earn badges!
+            </p>
+          )}
+        </div>
+        <Link
+          to="/achievements"
+          className="rpg-btn rpg-panel px-4 py-2 text-xs rpg-accent-text hover:brightness-125 tracking-wider self-start sm:self-center flex-shrink-0"
+        >
+          View Trophy Hall →
+        </Link>
+      </div>
       {/* ACTION BAR */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
         <button
