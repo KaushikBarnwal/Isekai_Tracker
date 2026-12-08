@@ -1,147 +1,152 @@
 # Isekai Tracker 🗡️
 
-**Isekai Tracker** is a gamified, automated fitness tracking application that turns your real-life daily steps into an epic Isekai light novel adventure. With every step you take, your character levels up, discovers new items, and progresses through an immersive story uniquely generated for you.
+**Isekai Tracker** is a gamified, automated fitness RPG web application that turns your real-life daily steps into an evolving Isekai light novel adventure. With every step you take, your character levels up, battles daily enemy encounters, unlocks milestone achievements, discovers loot, and generates AI-illustrated story chapters.
+
+---
 
 ## 🌟 Features
 
-- **RPG Progression & Unlocks**: Converts real-world activity into RPG progression: Gain EXP, level-ups, HP/Mana stats, world region unlocks(explore new biomes), encounter enemies, and document your milestones in the Adventure Log.
-- **Automated Story Generation (v2.0)**: Integrated **Groq (Qwen 27B / Llama)** LLM and **Scene Illustration Engine** with direct **Cloudinary** CDN hosting via background cron jobs to auto-generate personalized daily narrative Isekai story chapters based on your fitness activity. Walk more, and your story progresses faster!
-- **Loot Drop System**: Implemented a loot drop system with tiered rarity (Common to Legendary), an equippable inventory with stat bonuses (EXP multipliers, HP/Mana buffs), and Epic/Legendary loot email alerts via Brevo transactional API.
-- **Google Fit Integration**: Automatically syncs your daily steps and distance traveled.
-- **Daily Cron Automation**: Reliable daily story generation and step syncing without manual intervention.
+- **Modern RPG SPA (`v3.0+`)**: Built with **React 19, TypeScript, Vite, React Router, and Tailwind CSS v4**, featuring both **Dark Obsidian** and **Light Illuminated Parchment** themes, an in-memory **SWR cache** for instant tab switching, and floating toast notifications.
+- **Active Mission System (`v4.0`)**: Morning cron (`/cron/spawn_missions/`) rolls a 55% chance of spawning a regional enemy (`SCOUT`, `ELITE`, or `BOSS`, scaled to your custom `daily_step_goal`) and dispatches a **Brevo** alert email. Hit your step target before midnight for bonus EXP, or take an HP penalty on `current_hp`!
+- **Achievement Badges & Trophy Hall (`v4.0`)**: 15 milestone badges across **Streaks**, **Loot**, **Lifetime Steps**, and **Region Exploration** with live progress bars and one-time bonus EXP rewards.
+- **Daily Streaks & Step Analytics (`v3.1`)**: Interactive `7D` / `14D` / `30D` step history chart, goal threshold line, and current/best streak tracking.
+- **The Armory & Consumables (`v3.2`)**: Tiered loot (`Common` to `Legendary`), instant equip/unequip, search & sort controls, and usable `CONSUMABLE` items that grant 24-hour EXP/Vitality Surge buffs and heal `current_hp`.
+- **Hero Customization (`/profile`)**: Customize your hero avatar, character class, daily step goal (`1,000–50,000`), and AI visual prompt DNA (`visual_description` & `ai_seed`).
+- **Paginated & Illustrated Chronicles**: Filter by world realm, search chapters, toggle Compact/Full view, and re-roll missing/existing scene art using **🎨 Regenerate Scene**.
+- **Google Fit OAuth & Security**: Encrypted OAuth tokens at rest (Fernet), HTTPS enforcement, rate-limited & honeypot-protected auth, and a Django Ninja OpenAPI layer (`/api/docs`).
+
+---
 
 ## 🛠️ Tech Stack
 
-### Backend
+### Backend & API
+- **Python & Django 6.0**: Core ORM, auth, migrations, and management commands.
+- **Django Ninja (`1.8`)**: Typed JSON API (`/api/`) with automatic OpenAPI docs at `/api/docs`.
+- **PostgreSQL & WhiteNoise**: Production database and static asset serving on Railway.
+- **Google Fit API & OAuth 2.0**: Automated daily step retrieval.
+- **Brevo API**: Transactional email alerts for Epic/Legendary loot drops and morning enemy encounters.
+- **cron-job.org**: External scheduled triggers hitting `/cron/<command>/?key=<CRON_SECRET_KEY>`.
 
-- **Python & Django (6.0)**: Core web framework and database ORM.
-- **PostgreSQL**: Production database.
-- **Google Cloud APIs**: For Google OAuth and Google Fit data retrieval.
-- **Cron-jobs.org**: 3 automated cron jobs hitting secured Django endpoints for hands-free daily processing.
-- **Brevo API**: For sending Epic/Legendary loot transactional email alerts.
+### AI & Media Pipelines
+- **Groq (`qwen/qwen3.8-27b`)**: Memory-chained Isekai chapter writing and dedicated visual scene prompt generation.
+- **HuggingFace Inference API (`FLUX.1-schnell`) + Pollinations Fallback**: Scene-first anime illustrations with retry/backoff.
+- **Cloudinary CDN**: Cloud storage and optimized delivery for story artwork.
 
-### AI & Media Pipelines (v2.0 Architecture)
+### Frontend (`frontend/`)
+- **React 19 + TypeScript + Vite + React Router v7 + Tailwind CSS v4**
+- **SWR In-Memory Cache** (`frontend/src/api/client.ts`) with automatic mutation invalidation.
 
-- **Groq (`qwen/qwen3.8-27b`)**: Auto-generates personalized daily Isekai story chapters with memory chaining *(upgraded in v2.0 from decommissioned `llama-3.1-8b-instant`)*.
-- **Dynamic Scene Art Pipeline**: Generates vivid anime-style scene illustrations on the fly *(upgraded in v2.0 from deprecated Hugging Face FLUX endpoint)*.
-- **Cloudinary CDN**: Cloud storage and CDN optimization for hosting generated story images.
-
-### Frontend
-
-- **HTML & Django Templates**: Backend-rendered pages.
-- **Tailwind CSS v4**: Utility-first styling for a sleek, responsive interface.
+---
 
 ## 🚀 Setup & Installation
 
 ### Prerequisites
-
-- Python 3.10+
-- Node.js (for Tailwind CSS)
-- A Google Cloud Console project with the Fit API enabled.
-- API Keys for: Groq, Hugging Face, Cloudinary, and potentially Brevo (for email notifications).
+- Python 3.12+
+- Node.js 22+
+- Google Cloud Console project with the Fitness API enabled
+- API Keys: Groq, HuggingFace, Cloudinary, and Brevo
 
 ### Local Environment Setup
 
-1. **Clone the repo:**
-
+1. **Clone the repository:**
    ```bash
    git clone https://github.com/KaushikBarnwal/Isekai_Tracker.git
    cd Isekai_Tracker
    ```
 
-2. **Set up Python Virtual Environment:**
-
+2. **Set up Python virtual environment & install backend dependencies:**
    ```bash
    python -m venv env
-   env\Scripts\activate  # On macOS/Linux: source env/bin/activate
-   ```
-
-3. **Install Dependencies:**
-
-   ```bash
+   env\Scripts\activate  # macOS/Linux: source env/bin/activate
    pip install -r requirements.txt
-   npm install
    ```
 
-4. **Environment Variables:**
-   Create a `.env` file in the root directory and populate it with:
+3. **Install frontend dependencies:**
+   ```bash
+   cd frontend
+   npm install
+   cd ..
+   ```
 
+4. **Configure `.env`:**
+   Create a `.env` file in the root directory:
    ```env
-   # Django Secrets
+   # Django
+   SECRET_KEY=your_django_secret_key
    CRON_SECRET_KEY=your_cron_secret_key
    DEBUG=True
 
-   # APIs
+   # AI & Media
    GROQ_API_KEY=your_groq_key
    HUGGINGFACE_API_KEY=your_hf_key
    CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name
-   CLOUDINARY_API_SECRET=your_cloudinary_secret_key
    CLOUDINARY_API_KEY=your_cloudinary_key
-   BREVO_API_KEY=your_brevo_key
+   CLOUDINARY_API_SECRET=your_cloudinary_secret_key
 
-   # Google Fit Auth
+   # Email (Brevo)
+   BREVO_API_KEY=your_brevo_key
+   BREVO_SENDER_EMAIL=your_verified_sender_email
+
+   # Google Fit OAuth
    GOOGLE_CLIENT_ID=your_client_id
    GOOGLE_CLIENT_SECRET=your_client_secret
    ```
 
-5. **Run Migrations:**
-
+5. **Run migrations & seed items:**
    ```bash
    python manage.py migrate
+   python manage.py seed_items
    ```
 
-6. **Start the Development Servers:**
-   You will need to run both the Django server and the Tailwind CSS watcher:
-
+6. **Start development servers:**
    ```bash
-   # Terminal 1: Django
+   # Terminal 1: Django backend + API
    python manage.py runserver
 
-   # Terminal 2: Tailwind
-   npm run build:css
+   # Terminal 2: Vite React frontend
+   cd frontend
+   npm run dev
    ```
+   Open `http://localhost:5173`.
 
-## 🎮 How to Play
+---
 
-1. **Sign Up & Link Google Fit**: Authenticate with your Google account and grant Fit permissions by sync button.
-2. **Define Your Avatar**: Set up your character's DNA, appearance, and starting gear.
-3. **Walk!**: Go about your everyday routine.
-4. **Read Your Story**: Check the app the next day (or trigger a sync) to read the new chapter of your adventure based on yesterday's step count, complete with AI-generated art!
+## ⏰ Cron Automation Endpoints (`cron-job.org`)
+
+Configure HTTP GET jobs with your `CRON_SECRET_KEY`:
+- **Morning Missions (e.g. 7:00 AM)**: `https://<your-domain>/cron/spawn_missions/?key=<CRON_SECRET_KEY>`
+- **Midnight Step Sync & Resolution**: `https://<your-domain>/cron/sync_google_fit/?key=<CRON_SECRET_KEY>`
+- **Story Drip-Feed (Every 15 min)**: `https://<your-domain>/cron/process_stories/?key=<CRON_SECRET_KEY>`
+
+---
 
 ## 📐 Architecture
 
 ```mermaid
 graph TD
-    A["🚶 Player Walks"] --> B["📱 Google Fit API"]
-    B --> C["⏰ Cron Job 1: sync_google_fit<br/>(Midnight)"]
-    C --> D["⚙️ Game Engine<br/>process_daily_steps()"]
-    D --> E["📊 EXP + Level Up"]
-    D --> F["🎲 Loot Roll<br/>check_for_loot()"]
-    D --> G["📝 PendingStory Queue"]
-    F -->|"Epic/Legendary"| H["📧 Brevo Email Alert"]
-    G --> I["⏰ Cron Job 2: process_stories<br/>(Every 15 min)"]
-    I --> J["🤖 Groq LLM (Qwen 27B)<br/>Story Text"]
-    J --> K["🎨 Scene Art Generation<br/>Anime Illustration"]
-    K --> L["☁️ Cloudinary<br/>URL Storage"]
-    L --> M["📖 Adventure Log<br/>DailyStory"]
-    E --> N["🗺️ Region Unlock<br/>WORLD_REGIONS"]
+    A["🌅 Morning Cron: spawn_missions"] -->|"55% Encounter"| B["⚔️ DailyMission + Brevo Alert"]
+    C["🚶 Player Walks"] --> D["📱 Google Fit API"]
+    D --> E["⏰ Midnight Cron: sync_google_fit"]
+    E --> F["⚙️ Game Engine: process_daily_steps()"]
+    F --> G["📊 EXP + Level Up + Mission Resolution"]
+    F --> H["🎲 Loot Roll + 🏆 Achievements"]
+    F --> I["📝 PendingStory Queue"]
+    H -->|"Epic/Legendary"| J["📧 Brevo Loot Email"]
+    I --> K["⏰ Cron: process_stories"]
+    K --> L["🤖 Groq LLM (Qwen 27B) + SCENE Prompt"]
+    L --> M["🎨 HF FLUX.1-schnell / Pollinations"]
+    M --> N["☁️ Cloudinary CDN"]
+    N --> O["📖 React SPA (/chronicles, /dashboard, /achievements)"]
 ```
 
-> For a deep dive into the game engine, AI pipeline, loot system, and cron architecture, see [Plan.md](./Plan.md).
-
-## 🧠 Engineering Highlights
-
-- **100,000× storage reduction**: Storing Cloudinary URLs (~0.02 KB) instead of raw image blobs (~2 MB) per story.
-- **Encrypted OAuth tokens**: Google refresh tokens encrypted at rest using Fernet symmetric encryption derived from Django's `SECRET_KEY`.
-- **Memory-chained storytelling**: Each day's AI-generated summary feeds into the next day's prompt, creating a continuous novel-like narrative.
-- **Duplicate-run guard**: Cron jobs detect and skip re-runs to prevent double-processing.
+---
 
 ## 🗺️ Future Roadmap
 
-- **Active Mission System**: Morning emails with a 55% chance of spawning an enemy — walk 8K/10K/12K steps to defeat it, or take an HP penalty.
 - **Multiplayer Guild System**: Form parties and tackle co-op boss encounters.
-- **Achievement Badges**: Milestone rewards for step streaks, rare loot, and region completions.
+
+---
 
 ## 📜 License
 
-This project is licensed under the Apache License 2.0. See the `Apache License 2.0` file for details.
+This project is licensed under the Apache License 2.0. See the [`LICENSE`](LICENSE) file for details.
